@@ -461,11 +461,11 @@ const httpProveedor = {
                     continue;
                 }
 
-                const esInvitacion = (proveedor.estado && proveedor.estado.toLowerCase() === 'invitación_enviada') ||
-                    (proveedor.estadoProveedor && proveedor.estadoProveedor.toLowerCase() === 'invitacion enviada');
+                const esInvitacion = (proveedor.estado && proveedor.estado.toLowerCase() === 'Invitación_enviada') ||
+                    (proveedor.estadoProveedor && proveedor.estadoProveedor.toLowerCase() === 'Invitacion enviada');
 
                 const esActualizacion = proveedor.estadoProveedor &&
-                    (proveedor.estadoProveedor.toLowerCase() === 'pendiente actualización' ||
+                    (proveedor.estadoProveedor.toLowerCase() === 'Pendiente Actualización' ||
                         proveedor.estadoProveedor.toLowerCase() === 'pendiente actualizacion');
 
                 if (!esInvitacion && !esActualizacion) {
