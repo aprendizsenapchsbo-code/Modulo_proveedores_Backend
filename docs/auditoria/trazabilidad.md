@@ -9,7 +9,7 @@
 | VULN-001 | `/buscar` público expone proveedores y tokens | Crítica | B1 | **Riesgo aceptado** (parcial: queda con `validarJWT` sin `esAdmin` — todos los usuarios internos deben buscar; se elimina tokens/enlaces de la respuesta) | FE-004 (no romper paginación) |
 | VULN-002 | Descarga de documentos sin auth ni contención | Crítica | B1 (al final) | Pendiente | FE-007/FE-008 + frontend `fetch`+`blob` antes de desplegar |
 | VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | Pendiente | FE-003 (guards/rol) |
-| VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **En curso** (`config/jwt.js` creado; falta quitar fallback y validar al arrancar) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
+| VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **Hecho** (commit `3e91ee2`: `config/jwt.js` con mínimo 32 caracteres, sin fallback, validación al arrancar, tests en `tests/jwt-jwt.test.js`; falta rotar `JWT_SECRET` en producción = fuera del código) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
 | VULN-005 | Credenciales reales en historial Git (`.env`) | Crítica | — | **Fuera del código** (rotar y purgar historial) | 🔵 TI/infra |
 | VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | Pendiente | FE-002; decisión: expiración 15 días, sin invalidar al primer uso, transición documentada |
 | VULN-007 | Tokens y secretos en logs | Alta | B2 | Pendiente | FE-010 (paralelo, no duplicar: son logs en repos distintos) |
@@ -55,8 +55,8 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **1** (VULN-022) |
-| **En curso** | **1** (VULN-004) |
+| **Hechas** | **2** (VULN-004, VULN-022) |
+| **En curso** | **0** |
 | **Pendientes** | **26** |
 | **Riesgo aceptado** | **2** (VULN-001 parcial, VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
