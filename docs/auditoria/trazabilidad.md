@@ -24,7 +24,7 @@
 | VULN-016 | Política de contraseñas débil y mensaje incorrecto | Baja | B2 | Pendiente | FE-009 (`ActivarCuenta`) |
 | VULN-017 | JWT sin algoritmo/emisor/audiencia, sin revocación | Baja | B2 | Pendiente | FE-001/FE-005 (cookies + logout con revocación) |
 | VULN-018 | Tokens de un solo uso expuestos en URLs | Baja | B3 | **Riesgo aceptado** (enlaces mágicos por diseño; se mitiga con expiración/estado, no se eliminan las URLs) | FE-002 |
-| VULN-019 | Cron legible por cualquier autenticado | Baja | B1 | Pendiente | Pieza del frontend que lo pide a todos (FE-003/FE-004) |
+| VULN-019 | Cron legible por cualquier autenticado | Baja | B1 | **Hecho** (commit `0ef5999`: `routes/proveedores.js` con `validarJWT, esAdmin` en `GET /admin/cron-config`; tests en `tests/cron-config.test.js`: 401 sin token, 403 no admin, 200 admin) | Pieza del frontend que lo pide a todos (FE-003/FE-004) |
 | VULN-020 | Subida en memoria sin límite global (DoS) | Baja | B3 | Pendiente | FE-009 |
 | VULN-021 | Dependencias obsoletas o sin uso | Informativa | B3 | Pendiente | FE-006 |
 | VULN-022 | Sin pruebas automatizadas en zonas críticas | Informativa | Lote 0 | **Hecho** (Backend: Vitest+Supertest; Frontend: Vitest existe — la suite rota de Dashboard es línea base, no fallo nuevo) | — |
@@ -55,9 +55,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **2** (VULN-004, VULN-022) |
+| **Hechas** | **3** (VULN-004, VULN-019, VULN-022) |
 | **En curso** | **0** |
-| **Pendientes** | **26** |
+| **Pendientes** | **25** |
 | **Riesgo aceptado** | **2** (VULN-001 parcial, VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
