@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import usersServices from "../services/usersServices.js";
+import { getJwtSecret } from "../config/jwt.js";
 
 export const generarJWT = (payload) => {
     return new Promise((resolve, reject) => {
@@ -10,7 +11,7 @@ export const generarJWT = (payload) => {
                 nombre: payload.nombre,
                 rol: payload.rol
             },
-            process.env.JWT_SECRET || 'clavesupersegura',
+            getJwtSecret(),
             { expiresIn: "1h" },
             (err, token) => {
                 if(err) {
@@ -35,7 +36,7 @@ export const validarJWT = async (req, res, next) => {
 
     try {
         // Verificar el token y extraer el payload
-        const payload = jwt.verify(token, process.env.JWT_SECRET || 'clavesupersegura');
+        const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
 
         // Buscar usuario en SharePoint por email
         /* const siteId = await usersServices.getSiteId();

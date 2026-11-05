@@ -6,6 +6,12 @@ import cors from "cors";
 import morgan from "morgan";
 import users from "./routes/users.js";
 import proveedores from "./routes/proveedores.js";
+import { validarEnvJwt } from "./config/jwt.js";
+
+// VULN-004: sin un secreto JWT real (mínimo 32 caracteres) el servidor debe
+// negarse a arrancar con un mensaje claro, en vez de usar una clave por defecto.
+// Si esto falla en producción, configure JWT_SECRET y reinicie.
+validarEnvJwt();
 
 const app = express();
 const PORT = process.env.PORT || 3000;

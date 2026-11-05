@@ -1,5 +1,6 @@
 import usersServices from "../services/usersServices.js";
 import crypto from 'crypto';
+import { getJwtSecret } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
 import jwt from 'jsonwebtoken';
 import bcrypt from "bcrypt";
@@ -75,7 +76,7 @@ const httpUser = {
                     nombre: usuario.nombre,
                     rol: usuario.rol
                 },
-                process.env.JWT_SECRET || 'clavesupersegura',
+                getJwtSecret(),
                 { expiresIn: '1h' }
             );
 
