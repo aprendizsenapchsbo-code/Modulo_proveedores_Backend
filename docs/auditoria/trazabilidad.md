@@ -1,0 +1,66 @@
+# Tabla de trazabilidad — 22 VULN (backend) + 13 FE (frontend) = 35
+
+> No he creado ni modificado ningún archivo (estás en Plan mode). Para guardar esta tabla en `docs/auditoria/trazabilidad.md` necesitas cambiar de agente. Abajo va la tabla completa y el conteo.
+
+## Backend — VULN-001 a VULN-022
+
+| ID | Título corto | Severidad | Tranche / lote | Estado | Depende de |
+|---|---|---|---|---|---|
+| VULN-001 | `/buscar` público expone proveedores y tokens | Crítica | B1 | **Riesgo aceptado** (parcial: queda con `validarJWT` sin `esAdmin` — todos los usuarios internos deben buscar; se elimina tokens/enlaces de la respuesta) | FE-004 (no romper paginación) |
+| VULN-002 | Descarga de documentos sin auth ni contención | Crítica | B1 (al final) | Pendiente | FE-007/FE-008 + frontend `fetch`+`blob` antes de desplegar |
+| VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | Pendiente | FE-003 (guards/rol) |
+| VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **En curso** (`config/jwt.js` creado; falta quitar fallback y validar al arrancar) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
+| VULN-005 | Credenciales reales en historial Git (`.env`) | Crítica | — | **Fuera del código** (rotar y purgar historial) | 🔵 TI/infra |
+| VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | Pendiente | FE-002; decisión: expiración 15 días, sin invalidar al primer uso, transición documentada |
+| VULN-007 | Tokens y secretos en logs | Alta | B2 | Pendiente | FE-010 (paralelo, no duplicar: son logs en repos distintos) |
+| VULN-008 | Dependencias con vulnerabilidades (21 avisos) | Media | B3 | Pendiente | FE-006 (paralelo) |
+| VULN-009 | Sin rate limiting (fuerza bruta/DoS) | Media | B2 | Pendiente | FE-005 — **Cubierta por la misma corrección** (rate limit + bloqueo en login, D3): hacerla una sola vez |
+| VULN-010 | Login no verifica cuenta activa | Media | B2 | Pendiente | FE-005 |
+| VULN-011 | Mass assignment al completar registro | Media | B2 | Pendiente | FE-009 |
+| VULN-012 | Inyección HTML en correos | Media | B2 | Pendiente | — |
+| VULN-013 | Mensajes de error revelan detalles internos | Media | B2 | Pendiente | FE-012 — **Cubierta en coordinación** con FE-012 (mismo commit lógico en ambos repos) |
+| VULN-014 | Carga directa a SharePoint sin validar tipo/tamaño | Media | B3 | Pendiente | FE-009 + VULN-F01–F05 |
+| VULN-015 | Sin cabeceras de seguridad (`helmet`) | Baja | B2 | Pendiente | FE-011 (paralelo) |
+| VULN-016 | Política de contraseñas débil y mensaje incorrecto | Baja | B2 | Pendiente | FE-009 (`ActivarCuenta`) |
+| VULN-017 | JWT sin algoritmo/emisor/audiencia, sin revocación | Baja | B2 | Pendiente | FE-001/FE-005 (cookies + logout con revocación) |
+| VULN-018 | Tokens de un solo uso expuestos en URLs | Baja | B3 | **Riesgo aceptado** (enlaces mágicos por diseño; se mitiga con expiración/estado, no se eliminan las URLs) | FE-002 |
+| VULN-019 | Cron legible por cualquier autenticado | Baja | B1 | Pendiente | Pieza del frontend que lo pide a todos (FE-003/FE-004) |
+| VULN-020 | Subida en memoria sin límite global (DoS) | Baja | B3 | Pendiente | FE-009 |
+| VULN-021 | Dependencias obsoletas o sin uso | Informativa | B3 | Pendiente | FE-006 |
+| VULN-022 | Sin pruebas automatizadas en zonas críticas | Informativa | Lote 0 | **Hecho** (Backend: Vitest+Supertest; Frontend: Vitest existe — la suite rota de Dashboard es línea base, no fallo nuevo) | — |
+
+## Frontend — FE-001 a FE-013
+
+| ID | Título corto | Severidad | Tranche / lote | Estado | Depende de |
+|---|---|---|---|---|---|
+| FE-001 | JWT en `localStorage` por `paths` obsoleto | Alta | F1 (tras B1) | **Decisión mía** (D2: HttpOnly; transición fases 1-2 ahora, 3-4 esperar a poder probar) | VULN-017/004/010 |
+| FE-002 | Token de proveedor persistido en `localStorage` | Media | F1 | Pendiente | VULN-006 |
+| FE-003 | Guards/roles en `localStorage` manipulable | Media | F1 | Pendiente | VULN-003/019, VULN-001 |
+| FE-004 | Descarga lista completa desde `/buscar` y `/resumen` | Media | F2 | Pendiente | VULN-001/019 |
+| FE-005 | Sin Entra ID/MFA; logout solo cliente | Media | B2 + F2 | **Decisión mía** (D3: solo mitigaciones esta ronda — rate limit, bloqueo, revocación; Entra ID/MFA fase futura) | VULN-009/010/017 — **Cubierta por VULN-009** (no duplicar) |
+| FE-006 | Dependencias frontend con vulnerabilidades | Media | F2 | **Decisión mía** (D4: actualizar) | VULN-008 (paralelo) |
+| FE-007 | JWT enviado a URL de documento no validada | Baja | F3 | Pendiente | VULN-002 |
+| FE-008 | Documentos en pestaña nueva sin `noopener` | Baja | F3 (commit separado antes de desplegar VULN-002) | Pendiente | VULN-F04 |
+| FE-009 | Validaciones solo en cliente | Baja | F3 / B3 | Pendiente | VULN-011/014/016 |
+| FE-010 | Tokens/PII impresos en consola | Baja | F4 | Pendiente | VULN-007 (paralelo) |
+| FE-011 | Sin CSP ni cabeceras propias | Baja | F4 (`docs/cabeceras-seguridad.md`, `.htaccess` en carpeta app) | Pendiente | VULN-015 + 🔵 LiteSpeed/WordPress |
+| FE-012 | Errores inconsistentes / mensajes internos | Informativa | F4 / B2 | Pendiente | VULN-013 — **Cubierta en coordinación** |
+| FE-013 | URL API hardcodeada; ruta actualización desalineada | Informativa | F5 | **Decisión mía** (D6: `VITE_*` por entorno; D7: frontend a `/actualizacion/:token`) | Contrato de rutas backend |
+
+## VULN-F01–F05 (informe 2026-11-04, fuera del conteo 22+13)
+
+No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: **todos Pendientes en B3** (con FE-009), salvo VULN-F04 que se cierra con VULN-002 + FE-008.
+
+## Conteo final (35 IDs)
+
+| Estado | Cantidad |
+|---|---|
+| **Hechas** | **1** (VULN-022) |
+| **En curso** | **1** (VULN-004) |
+| **Pendientes** | **26** |
+| **Riesgo aceptado** | **2** (VULN-001 parcial, VULN-018) |
+| **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
+| **Fuera del código** | **1** (VULN-005) |
+| **Total** | **35 = 22 + 13** ✅ |
+
+**Verificación:** ningún ID quedó sin fila y ninguna sin lote asignado (en rojo: 0). Las dependencias cruzadas ya resueltas para no duplicar trabajo son **VULN-009 ↔ FE-005** y **VULN-013 ↔ FE-012**.
