@@ -621,9 +621,38 @@ class SharePointService {
         });
         if (!found) {
             console.log('Token no encontrado entre todos los proveedores');
-        } else {
-            console.log('Token encontrado');
+            return null;
         }
+
+        // VULN-006: los tokens de invitación expiran en 15 días y NO se
+        // invalidan al primer uso (el flujo usa el mismo enlace en varios
+        // pasos: verificar, solicitar URLs y completar, y de momento no se
+        // invalida al primer uso).
+        // Transición para invitaciones ya emitidas sin tokenRegistroExpiracion:
+        // se usa fechaRegistroInicial + 15 días. Si tampoco hay fecha inicial,
+        // la invitación se acepta una sola vez en esta transición (log de
+        // advertencia) para no tumbar invitaciones pendientes reales.
+        const ahora = new Date();
+        if (found.tokenRegistroExpiracion) {
+            const expira = new Date(found.tokenRegistroExpiracion);
+            if (!Number.isNaN(expira.getTime()) && expira < ahora) {
+                console.log('Token expirado');
+                return null;
+            }
+        } else if (found.fechaRegistroInicial) {
+            const inicial = new Date(found.fechaRegistroInicial);
+            if (!Number.isNaN(inicial.getTime())) {
+                const limite = new Date(inicial.getTime() + 15 * 24 * 60 * 60 * 1000);
+                if (limite < ahora) {
+                    console.log('Token expirado (transición: fechaRegistroInicial + 15 días)');
+                    return null;
+                }
+            }
+        } else {
+            console.warn('Invitación sin expiración ni fecha inicial: aceptada en transición VULN-006');
+        }
+
+        console.log('Token encontrado');
         return found;
     }
 

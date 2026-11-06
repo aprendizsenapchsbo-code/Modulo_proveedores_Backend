@@ -653,6 +653,23 @@ const httpProveedor = {
             }
 
             const { TipoContribuyente, Pais, RazonSocial } = datos;
+
+            // VULN-006: no permitir sobrescribir la ficha de otro proveedor.
+            // Si la razón social enviada pertenece a un proveedor distinto al
+            // titular del token, se rechaza.
+            if (RazonSocial && String(RazonSocial).trim() !== '') {
+                const razonEnviada = String(RazonSocial).trim();
+                if (razonEnviada !== preRegistro.RazonSocial) {
+                    const otroProveedor = await sharePointService.getSupplierByRazonSocial(razonEnviada);
+                    if (otroProveedor) {
+                        return res.status(400).json({
+                            success: false,
+                            msg: 'La Razón Social ya está registrada por otro proveedor'
+                        });
+                    }
+                }
+            }
+
             // Obtener tipos de documentos según tipo de contribuyente
             const tiposRequeridos = obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais);
 
