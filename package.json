@@ -5,7 +5,8 @@
   "main": "app.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "start": "node app.js",
     "dev": "nodemon app.js"
   },
@@ -20,15 +21,18 @@
     "crypto": "^1.0.1",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.3",
     "express-validator": "^7.3.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.2.4",
     "morgan": "^1.11.0",
     "multer": "^2.1.1",
     "node-cron": "^4.6.0",
-    "nodemailer": "^8.0.2"
+    "nodemailer": "^10.0.15"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^1.14.10",
+    "supertest": "^7.3.1",
+    "vitest": "^5.1.0"
   }
 }

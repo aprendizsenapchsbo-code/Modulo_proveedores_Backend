@@ -7,6 +7,7 @@ import morgan from "morgan";
 import users from "./routes/users.js";
 import proveedores from "./routes/proveedores.js";
 import { validarEnvJwt } from "./config/jwt.js";
+import { limiteGlobal } from "./middlewares/rateLimit.js";
 
 // VULN-004: sin un secreto JWT real (mínimo 32 caracteres) el servidor debe
 // negarse a arrancar con un mensaje claro, en vez de usar una clave por defecto.
@@ -59,6 +60,9 @@ app.use(express.urlencoded({ extended: true }));
 // de invitación/actualización/activación en la ruta). Se usa un formato sin
 // URL ni query.
 app.use(morgan(':method :status :response-time ms'));
+
+// VULN-009: límite global de peticiones por IP.
+app.use('/api', limiteGlobal);
 
 // Ruta de salud
 app.get('/api/health', (req, res) => {
