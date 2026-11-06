@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-003 (commit 0165c3b)
+- Última VULN hecha: VULN-007 (commit d74a411)
 - En curso:
-- Siguiente paso: VULN-007 (logs) y VULN-010/009 (login) según severidad
+- Siguiente paso: VULN-009/010 y siguientes (Media, por severidad)
 - Bloqueos:
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 0165c3b / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades d74a411 / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes):
 
 ## Registro
@@ -17,6 +17,7 @@
 | 2026-11-06 | VULN-006 | Hecho | d5739ed | — | getSupplierByToken valida expiración 15 días (transición por fechaRegistroInicial si falta; si tampoco hay, se acepta en transición); completarRegistro rechaza sobrescribir otra razón social; sin invalidar al primer uso; tests/invitaciones.test.js (vigente/expirado/desconocido/reuso/sobrescritura) |
 | 2026-11-06 | VULN-002 | Hecho | 1250208 | — | Descarga con validarJWT (sin esAdmin), validación contra Documentos del proveedor, rechazo traversal, attachment+nosniff; tests/documentos.test.js (401/200/404/traversal). Frontend 10fed86 (fetch+blob con x-token) en fix/VULN-002-frontend-documentos |
 | 2026-11-06 | VULN-003 | Hecho | 0165c3b | — | updateUser con lista blanca (no admin solo cambia nombre; ignora rol/activo/requiereActivacion/tokenActivacion/passwordHash); tests/usuarios-rol.test.js (5 casos: no escalada, no campos sensibles, solo nombre, 403 otro, admin sí) |
+| 2026-11-06 | VULN-007 | Hecho | d74a411 | — | Eliminados logs con valores de token (Azure, invitación, activación, registro/actualización, skipToken, datos recibidos); morgan sin URL; tests/logs-sensibles.test.js (6 casos) |
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
 - VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
