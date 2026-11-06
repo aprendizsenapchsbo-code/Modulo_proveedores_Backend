@@ -69,7 +69,6 @@ async function sendEmail(to, subject, htmlBody, from = null, cc = null) {
 
 /* Funciones para enviar correo especificos */
 export const enviarCorreoRegistro = async (CorreoElectronico, token, ccEmail = null) => {
-    console.log('Token: ', token);
     if (!token) {
         throw new Error('Token es requerido para el pre-registro')
     }

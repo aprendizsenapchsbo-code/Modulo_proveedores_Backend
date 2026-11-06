@@ -290,7 +290,7 @@ class SharePointService {
     // Obtener todos los proveedores (recorre todas las carpetas y lee los JSON)
     async getAllSuppliers(limit = 0, skipToken = null) {
         try {
-            console.log('skipToken recibido:', skipToken)
+            // VULN-007: antes se registraba skipToken; ya no.
             const supplierBase = `${this.basePath}/${this.suppliersFolder}`;
             const siteId = await this.getSiteId();
             const driveId = await this.getDriveId();
@@ -608,17 +608,14 @@ class SharePointService {
 
     // Verificar que la carpeta del proveedor ya exista
     async getSupplierByToken(token) {
-        console.log(`Buscando token: ${token}`)
+        // VULN-007: no se registra el token. Solo se cuenta cuántos proveedores hay.
         const resultado = await this.getAllSuppliersParallel();
 
         // Acceder a resultado.data
         const all = Array.isArray(resultado) ? resultado : (resultado.data || [])
         console.log('Proveedores encontrados:', all.length);
 
-        const found = all.find(s => {
-            console.log(`Comparando con: ${s.tokenRegistro}`)
-            return s.tokenRegistro === token
-        });
+        const found = all.find(s => s.tokenRegistro === token);
         if (!found) {
             console.log('Token no encontrado entre todos los proveedores');
             return null;
@@ -658,7 +655,7 @@ class SharePointService {
 
     // Servicio para encontrar el token que va en el link magico al solicitar actualización al proveedor
     async getSupplierByUpdateToken(token) {
-        console.log(`buscando token de actualización: ${token}`);
+        // VULN-007: no se registra el token de actualización.
         const resultado = await this.getAllSuppliersParallel();
         
         const todosProveedores = Array.isArray(resultado) ? resultado : (resultado.data || []);

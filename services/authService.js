@@ -49,7 +49,6 @@ class AuthService {
             this.tokenExpiry = Date.now() + (response.data.expires_in * 1000) - 60000;
 
             console.log('Token obtenido exitosamente');
-            console.log('Token obtenido exitosamente:', this.accessToken);
             return this.accessToken;
 
         } catch (error) {

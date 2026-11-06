@@ -55,7 +55,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Logger HTTP
-app.use(morgan('combined'));
+// VULN-007 / VULN-018: con 'combined' se registra la URL completa (con tokens
+// de invitación/actualización/activación en la ruta). Se usa un formato sin
+// URL ni query.
+app.use(morgan(':method :status :response-time ms'));
 
 // Ruta de salud
 app.get('/api/health', (req, res) => {

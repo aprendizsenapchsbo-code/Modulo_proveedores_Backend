@@ -464,7 +464,7 @@ const httpProveedor = {
             // Generar el token unico
             const crypto = await import('crypto');
             const token = crypto.default.randomBytes(32).toString('hex');
-            console.log(`Token generado: ${token.substring(0, 10)}...`);
+            console.log('Token de invitación generado');
 
             // Prepara datos iniciales para subir al SharePoint
             const supplierData = {
@@ -667,9 +667,8 @@ const httpProveedor = {
                 ...datos
             } = req.body;
 
-            console.log('Completanto registro:');
-            console.log('datos recibidos:', datos);
-            console.log(`Token: ${token.substring(0, 10)}...`);
+            // VULN-007: no se registran los datos ni el token.
+            console.log('Completando registro:');
 
             const preRegistro = await sharePointService.getSupplierByToken(token);
             if (!preRegistro) {
