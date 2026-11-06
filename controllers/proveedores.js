@@ -126,17 +126,65 @@ const httpProveedor = {
 
     buscarProveedores: async (req, res) => {
         try {
-            const { search, estadoProveedor, tipoProveedor } = req.query;
+            const { search, estadoProveedor, tipoProveedor, limit, skipToken } = req.query;
             const filtros = {};
             if (search) filtros.search = search;
             if (estadoProveedor) filtros.estadoProveedor = estadoProveedor;
             if (tipoProveedor) filtros.tipoProveedor = tipoProveedor;
 
             const resultado = await sharePointService.searchSuppliers(filtros);
-            res.status(200).json({
+
+            // VULN-001: la búsqueda ahora exige sesión (validarJWT en la ruta).
+            // Por decisión de negocio NO lleva esAdmin: todos los usuarios
+            // internos deben buscar proveedores. Se mantiene como riesgo
+            // aceptado parcial documentado en trazabilidad.md.
+            // Nunca se devuelven tokens ni enlaces internos (tokens de
+            // registro/actualización y sus expiraciones).
+            const proyectarParaBusqueda = (proveedor) => {
+                const {
+                    tokenRegistro,
+                    tokenActualizacion,
+                    tokenRegistroExpiracion,
+                    tokenActualizacionExpiracion,
+                    ...publico
+                } = proveedor;
+                return publico;
+            };
+
+            const total = resultado.length;
+
+            // Paginación compatible hacia atrás: solo se pagina cuando la
+            // petición trae "limit". Sin "limit", la respuesta es igual que
+            // antes (lista completa filtrada, sin paginación).
+            const limitRaw = limit !== undefined ? parseInt(limit, 10) : NaN;
+            const tieneLimit = Number.isInteger(limitRaw) && limitRaw > 0;
+
+            if (!tieneLimit) {
+                const data = resultado.map(proyectarParaBusqueda);
+                return res.status(200).json({
+                    success: true,
+                    data,
+                    count: data.length
+                });
+            }
+
+            const limitPaginado = Math.min(limitRaw, 200);
+            const desde = Number.isInteger(parseInt(skipToken, 10))
+                ? Math.max(0, parseInt(skipToken, 10))
+                : 0;
+            const pagina = resultado
+                .slice(desde, desde + limitPaginado)
+                .map(proyectarParaBusqueda);
+            const hasta = desde + pagina.length;
+            const hasMore = hasta < total;
+            const nextSkipToken = hasMore ? String(hasta) : null;
+
+            return res.status(200).json({
                 success: true,
-                data: resultado,
-                count: resultado.length
+                data: pagina,
+                count: pagina.length,
+                hasMore,
+                nextSkipToken
             });
         } catch (error) {
             console.error('Error en búsqueda de proveedores:', error);

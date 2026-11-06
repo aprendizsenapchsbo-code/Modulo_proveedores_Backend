@@ -7,7 +7,7 @@ const routes = Router();
 
 // Rutas Get
 routes.get("/", validarJWT, httpProveedor.getProveedores)
-routes.get('/buscar', httpProveedor.buscarProveedores);
+routes.get('/buscar', validarJWT, httpProveedor.buscarProveedores);
 routes.get('/resumen', validarJWT, httpProveedor.getResumen);
 routes.get("/actualizacion/:token", httpProveedor.getProveedorByUpdateToken)
 routes.get("/:razonSocial", validarJWT, esAdmin, httpProveedor.getProveedorId)
