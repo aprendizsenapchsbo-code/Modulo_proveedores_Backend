@@ -324,21 +324,63 @@ const httpProveedor = {
 
     obtenerDocumentos: async (req, res) => {
         try {
-            // Validar que sea admin
-            /* if (req.usuario.rol !== 'admin') {
-                res.status(401).json({
-                    success: false,
-                    msg: "¡UPS! No tienes acceso"
-                });
-            } */
-
-            console.log('Params:', req.params)
+            // VULN-002: exige sesión (validarJWT en la ruta, sin esAdmin porque
+            // el dashboard de cualquier usuario interno ve documentos; la
+            // escritura sigue protegida con esAdmin).
             const { razonSocial, nombre } = req.params;
-            console.log(`Buscando archivo: ${nombre} para proveedor: ${razonSocial}`)
+            if (!razonSocial || !nombre) {
+                return res.status(404).json({
+                    success: false,
+                    msg: "Documento no encontrado"
+                });
+            }
 
-            const fileBuffer = await sharePointService.downloadFile(razonSocial, nombre);
-            res.setHeader('Content-Disposition', `inline; filename="${nombre}"`);
+            // VULN-002: contención del nombre y validación contra la lista del
+            // proveedor (no se acepta traversal ni archivos ajenos).
+            let nombreDecodificado;
+            try {
+                nombreDecodificado = decodeURIComponent(nombre);
+            } catch {
+                return res.status(400).json({
+                    success: false,
+                    msg: "Nombre de documento inválido"
+                });
+            }
+            const nombreBase = String(nombreDecodificado).split('/').pop().split('\\').pop();
+            const traeTraversal = nombreDecodificado.includes('..')
+                || nombreDecodificado.includes('/')
+                || nombreDecodificado.includes('\\');
+            if (traeTraversal || !nombreBase) {
+                return res.status(400).json({
+                    success: false,
+                    msg: "Nombre de documento inválido"
+                });
+            }
+
+            const proveedor = await sharePointService.getSupplierByRazonSocial(razonSocial);
+            const documentos = proveedor?.Documentos || [];
+            const pertenece = documentos.some((doc) =>
+                doc?.nombre === nombreBase || doc?.nombre === nombreDecodificado
+            );
+            if (!proveedor || !pertenece) {
+                return res.status(404).json({
+                    success: false,
+                    msg: "Documento no encontrado"
+                });
+            }
+
+            const fileBuffer = await sharePointService.downloadFile(razonSocial, nombreBase);
+            if (!fileBuffer) {
+                return res.status(404).json({
+                    success: false,
+                    msg: "Documento no encontrado"
+                });
+            }
+
+            // VULN-002 / VULN-F04: descarga como adjunto con nosniff.
+            res.setHeader('Content-Disposition', `attachment; filename="${nombreBase}"`);
             res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
             res.send(fileBuffer);
 
         } catch (error) {
