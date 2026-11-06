@@ -11,7 +11,7 @@
 | VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | Pendiente | FE-003 (guards/rol) |
 | VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **Hecho** (commit `3e91ee2`: `config/jwt.js` con mínimo 32 caracteres, sin fallback, validación al arrancar, tests en `tests/jwt-jwt.test.js`; falta rotar `JWT_SECRET` en producción = fuera del código) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
 | VULN-005 | Credenciales reales en historial Git (`.env`) | Crítica | — | **Fuera del código** (rotar y purgar historial) | 🔵 TI/infra |
-| VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | Pendiente | FE-002; decisión: expiración 15 días, sin invalidar al primer uso, transición documentada |
+| VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | **Hecho** (commit `d5739ed`: `getSupplierByToken` valida expiración 15 días + transición por `fechaRegistroInicial` si no hay fecha; `completarRegistro` rechaza sobrescribir otra razón social; sin invalidar al primer uso; tests `tests/invitaciones.test.js`) | FE-002 |
 | VULN-007 | Tokens y secretos en logs | Alta | B2 | Pendiente | FE-010 (paralelo, no duplicar: son logs en repos distintos) |
 | VULN-008 | Dependencias con vulnerabilidades (21 avisos) | Media | B3 | Pendiente | FE-006 (paralelo) |
 | VULN-009 | Sin rate limiting (fuerza bruta/DoS) | Media | B2 | Pendiente | FE-005 — **Cubierta por la misma corrección** (rate limit + bloqueo en login, D3): hacerla una sola vez |
@@ -55,9 +55,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **4** (VULN-001, VULN-004, VULN-019, VULN-022) |
+| **Hechas** | **5** (VULN-001, VULN-004, VULN-006, VULN-019, VULN-022) |
 | **En curso** | **0** |
-| **Pendientes** | **24** |
+| **Pendientes** | **23** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |

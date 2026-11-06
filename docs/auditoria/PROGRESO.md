@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-001 (commit bc46446)
+- Última VULN hecha: VULN-006 (commit d5739ed)
 - En curso:
-- Siguiente paso: VULN-006 (expiración 15 días, transición para invitaciones sin tokenRegistroExpiracion)
+- Siguiente paso: VULN-002 (al final de B1; frontend fetch+blob primero)
 - Bloqueos:
-- Rama y último commit (backend / frontend): fix/vulnerabilidades bc46446 / chore/baseline-auditoria-frontend 8f9dd11
+- Rama y último commit (backend / frontend): fix/vulnerabilidades d5739ed / chore/baseline-auditoria-frontend 8f9dd11
 - Modelo usado (si lo sabes):
 
 ## Registro
@@ -14,6 +14,7 @@
 | 2026-11-04 | VULN-004 | Hecho | 3e91ee2 | — | JWT_SECRET sin clave por defecto + docs/requisitos-despliegue.md; .env.example sin valores reales; tests/jwt-jwt.test.js. Falta rotar JWT_SECRET en producción (fuera del código). |
 | 2026-11-04 | VULN-019 | Hecho | 0ef5999 | — | GET /admin/cron-config con validarJWT + esAdmin; tests/cron-config.test.js (401/403/200) |
 | 2026-11-06 | VULN-001 | Hecho | bc46446 | — | /buscar con validarJWT sin esAdmin (riesgo aceptado parcial); sin limit formato actual, con limit máximo 200 y hasMore/nextSkipToken; sin tokens ni enlaces internos; tests/buscar.test.js (401 sin token, 200 no admin, proyección, paginación) |
+| 2026-11-06 | VULN-006 | Hecho | d5739ed | — | getSupplierByToken valida expiración 15 días (transición por fechaRegistroInicial si falta; si tampoco hay, se acepta en transición); completarRegistro rechaza sobrescribir otra razón social; sin invalidar al primer uso; tests/invitaciones.test.js (vigente/expirado/desconocido/reuso/sobrescritura) |
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
 - VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
