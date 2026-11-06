@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|
 | VULN-001 | `/buscar` público expone proveedores y tokens | Crítica | B1 | **Hecho (parcial, riesgo aceptado)** (commit `bc46446`: `routes/proveedores.js` con `validarJWT` sin `esAdmin` — todos los usuarios internos buscan; sin `limit` formato actual, con `limit` máximo 200 y `hasMore/nextSkipToken`; sin tokens ni enlaces internos; tests `tests/buscar.test.js`) | FE-004 (no romper paginación) |
 | VULN-002 | Descarga de documentos sin auth ni contención | Crítica | B1 (al final) | **Hecho** (commit `1250208`: `routes/proveedores.js` con `validarJWT`; `controllers/proveedores.js` valida traversal y `Documentos` del proveedor, sirve `attachment` + `nosniff`; tests `tests/documentos.test.js` 401/200/404/traversal; frontend `10fed86` en `fix/VULN-002-frontend-documentos` con fetch+blob desplegable antes) | FE-007/FE-008 |
-| VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | Pendiente | FE-003 (guards/rol) |
+| VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | **Hecho** (commit `0165c3b`: lista blanca en `updateUser` — no admin solo puede cambiar `nombre`; ignorados `rol`, `activo`, `requiereActivacion`, `tokenActivacion`, `passwordHash`; tests `tests/usuarios-rol.test.js` 5 casos) | FE-003 |
 | VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **Hecho** (commit `3e91ee2`: `config/jwt.js` con mínimo 32 caracteres, sin fallback, validación al arrancar, tests en `tests/jwt-jwt.test.js`; falta rotar `JWT_SECRET` en producción = fuera del código) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
 | VULN-005 | Credenciales reales en historial Git (`.env`) | Crítica | — | **Fuera del código** (rotar y purgar historial) | 🔵 TI/infra |
 | VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | **Hecho** (commit `d5739ed`: `getSupplierByToken` valida expiración 15 días + transición por `fechaRegistroInicial` si no hay fecha; `completarRegistro` rechaza sobrescribir otra razón social; sin invalidar al primer uso; tests `tests/invitaciones.test.js`) | FE-002 |
@@ -55,9 +55,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **6** (VULN-001, 002, 004, 006, 019, 022) |
+| **Hechas** | **7** (VULN-001, 002, 003, 004, 006, 019, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **22** |
+| **Pendientes** | **21** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
