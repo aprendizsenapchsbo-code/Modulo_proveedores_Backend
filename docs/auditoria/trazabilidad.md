@@ -6,7 +6,7 @@
 
 | ID | Título corto | Severidad | Tranche / lote | Estado | Depende de |
 |---|---|---|---|---|---|
-| VULN-001 | `/buscar` público expone proveedores y tokens | Crítica | B1 | **Riesgo aceptado** (parcial: queda con `validarJWT` sin `esAdmin` — todos los usuarios internos deben buscar; se elimina tokens/enlaces de la respuesta) | FE-004 (no romper paginación) |
+| VULN-001 | `/buscar` público expone proveedores y tokens | Crítica | B1 | **Hecho (parcial, riesgo aceptado)** (commit `bc46446`: `routes/proveedores.js` con `validarJWT` sin `esAdmin` — todos los usuarios internos buscan; sin `limit` formato actual, con `limit` máximo 200 y `hasMore/nextSkipToken`; sin tokens ni enlaces internos; tests `tests/buscar.test.js`) | FE-004 (no romper paginación) |
 | VULN-002 | Descarga de documentos sin auth ni contención | Crítica | B1 (al final) | Pendiente | FE-007/FE-008 + frontend `fetch`+`blob` antes de desplegar |
 | VULN-003 | Escalada: usuario puede ponerse `rol:admin` | Crítica | B2 | Pendiente | FE-003 (guards/rol) |
 | VULN-004 | Secreto JWT por defecto en código | Crítica | B1 | **Hecho** (commit `3e91ee2`: `config/jwt.js` con mínimo 32 caracteres, sin fallback, validación al arrancar, tests en `tests/jwt-jwt.test.js`; falta rotar `JWT_SECRET` en producción = fuera del código) | 🔵 `JWT_SECRET` real en producción antes de desplegar |
@@ -55,10 +55,10 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **3** (VULN-004, VULN-019, VULN-022) |
+| **Hechas** | **4** (VULN-001, VULN-004, VULN-019, VULN-022) |
 | **En curso** | **0** |
-| **Pendientes** | **25** |
-| **Riesgo aceptado** | **2** (VULN-001 parcial, VULN-018) |
+| **Pendientes** | **24** |
+| **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
 | **Total** | **35 = 22 + 13** ✅ |
