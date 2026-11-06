@@ -337,7 +337,14 @@ const httpUser = {
                 });
             }
 
-            const datosActualizar = req.body;
+            // VULN-003: un no admin no puede cambiar campos sensibles
+            // (rol, activo, requiereActivacion, tokenActivacion, passwordHash).
+            // Lista blanca mínima: solo puede cambiar su propio nombre.
+            const esAdmin = req.usuario.rol === 'admin';
+            const datosActualizar = esAdmin ? (req.body || {}) : {};
+            if (!esAdmin && req.body && typeof req.body.nombre === 'string') {
+                datosActualizar.nombre = req.body.nombre;
+            }
 
             console.log('Actualizando usuario:');
             console.log(`Email: ${email}`);
