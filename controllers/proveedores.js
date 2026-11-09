@@ -3,6 +3,8 @@ import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEm
 import { buffer } from 'stream/consumers';
 import { obtenerExpresion, cambiarExpresion } from '../tareas/actualizacionMasiva.js';
 import { responderError } from '../utils/errorResponse.js';
+import { validarArchivoMulter, esNombrePdfValido } from '../utils/validacionArchivo.js';
+import { MAX_FILES } from '../config/uploadLimits.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -282,6 +284,21 @@ const httpProveedor = {
                     success: false,
                     msg: "Debe enviar al menos un archivo"
                 });
+            }
+            if (archivos.length > MAX_FILES) {
+                return res.status(400).json({
+                    success: false,
+                    msg: 'Demasiados archivos en una petición'
+                });
+            }
+            // VULN-014: solo nombre PDF estricto en la carga directa.
+            for (const a of archivos) {
+                if (!esNombrePdfValido(a.nombreOriginal)) {
+                    return res.status(400).json({
+                        success: false,
+                        msg: 'El archivo no es un PDF válido'
+                    });
+                }
             }
 
             /*  // Validar que los tipos enviados coincidan con los requeridos (según índice)
@@ -699,6 +716,27 @@ const httpProveedor = {
             if (!archivosSubidos || !Array.isArray(archivosSubidos) || archivosSubidos.length === 0) {
                 return res.status(400).json({ success: false, msg: 'Debes subir al menos un documento' });
             }
+            // VULN-014: validar buffers por multer cuando vienen archivos.
+            if (req.files && req.files.length > 0) {
+                for (const file of req.files) {
+                    const motivo = validarArchivoMulter(file);
+                    if (motivo === 'tamano') {
+                        return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo) {
+                        return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                    }
+                }
+            }
+            if (archivosSubidos && archivosSubidos.length > MAX_FILES) {
+                return res.status(400).json({ success: false, msg: 'Demasiados archivos en una petición' });
+            }
+            // VULN-014: nombres del manifiesto solo PDF estricto.
+            for (const a of archivosSubidos) {
+                if (!esNombrePdfValido(a.nombreOriginal) || !esNombrePdfValido(a.nombre)) {
+                    return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                }
+            }
 
             const { TipoContribuyente, Pais, RazonSocial } = datos;
 
@@ -916,6 +954,16 @@ const httpProveedor = {
             // Procesamiento de Archivos (si existen)
             let filesWithBuffers = null;
             if (req.files && req.files.length > 0) {
+                // VULN-014: validar tipo/tamaño/contenido real antes de guardar.
+                for (const file of req.files) {
+                    const motivo = validarArchivoMulter(file);
+                    if (motivo === 'tamano') {
+                        return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo) {
+                        return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                    }
+                }
                 const uploadTimestamp = Date.now();
 
                 filesWithBuffers = req.files.map((file, index) => {
@@ -1053,6 +1101,16 @@ const httpProveedor = {
             let nuevosDocs = [];
             const uploadTimestamp = Date.now();
             if (req.files && req.files.length > 0) {
+                // VULN-014: validar tipo/tamaño/contenido real antes de guardar.
+                for (const file of req.files) {
+                    const motivo = validarArchivoMulter(file);
+                    if (motivo === 'tamano') {
+                        return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo) {
+                        return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                    }
+                }
                 nuevosDocs = req.files.map((file, index) => {
                     const nombreSeguro = sanitizeFileName(file.originalname);
                     const nombreGuardado = `${uploadTimestamp}-${index}-${nombreSeguro}`;

@@ -77,6 +77,23 @@ app.get('/api/health', (req, res) => {
 app.use("/api/usuario", users);
 app.use("/api/proveedor", proveedores);
 
+// VULN-014: errores de multer como 400/413 claros, sin detalle interno.
+app.use((error, req, res, next) => {
+    if (error?.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+    }
+    if (error?.code === 'LIMIT_FILE_COUNT') {
+        return res.status(400).json({ success: false, msg: 'Demasiados archivos en una petición' });
+    }
+    if (error?.message === 'Solo se permiten archivos PDF') {
+        return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+    }
+    if (error?.code && String(error.code).startsWith('LIMIT_')) {
+        return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+    }
+    next(error);
+});
+
 // VULN-013: manejador global JSON. Sin exponer stack, mensajes ni cuerpo
 // de SharePoint/axios; el detalle queda solo en el log del servidor.
 app.use((error, req, res, next) => {
