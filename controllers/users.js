@@ -231,10 +231,10 @@ const httpUser = {
                 });
             }
 
-            if (password.length < 8) {
+            if (typeof password !== 'string' || password.length < 12) {
                 return res.status(400).json({
                     success: false,
-                    msg: 'La contraseña debe tener máximo 8 caracteres'
+                    msg: 'La contraseña debe tener al menos 12 caracteres'
                 });
             }
 
