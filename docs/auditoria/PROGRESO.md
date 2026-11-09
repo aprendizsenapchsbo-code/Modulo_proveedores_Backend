@@ -1,18 +1,17 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-012 (commit 82e07e6; docs en este commit)
+- Última VULN hecha: VULN-013 (commit f8856e5; docs en este commit)
 - En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: VULN-013 (mensajes de error revelan detalles internos) — coordinar con FE-012 en ambos repos; es 🔴 (formato de la API: no devolver `error.message` ni `error.response.data`; mensaje genérico + requestId). Detenerse y mostrar archivos, cambio, riesgo y pruebas antes de cambiar.
+- Siguiente paso: VULN-014 (carga directa a SharePoint sin validar tipo/tamaño real) — B3, Media; leer routes/proveedores.js + controllers/proveedores.js + SharePoint services antes de cambiar.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 82e07e6 / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades f8856e5 / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes): Crouton Alpha
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-012`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-013`).
 - Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
-- Este PROGRESO.md y trazabilidad.md incluyen el cierre de VULN-011 pendiente de la sesión anterior, commiteado junto a VULN-012 como pedía la nota anterior.
 
 ## Estado de las pruebas vs línea base
-- Backend: 55/55 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5). Sin regresiones.
+- Backend: 61/61 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6). Sin regresiones.
 - Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
@@ -25,6 +24,7 @@
 - VULN-010: login rechaza con 401 genérico si activo===false, requiereActivacion===true o sin passwordHash; no por ausencia de activo.
 - VULN-011: lista blanca de 24 campos sacada de ViewProveedor.vue bodyFinalSharePoint; resto se ignora.
 - VULN-012: `escapeHtml` local (sin dependencia nueva) exportado desde services/emailService.js; aplicado a todo valor dinámico en los 8 correos (razón social, representante, NIT/DV, correo, teléfono, comentarioAprobacion, URLs y nombre corto de bienvenida, conteos del resumen). Sin cambio de rutas ni de formato de respuestas.
+- VULN-013 (confirmada por el usuario, 🔴 formato API): `utils/errorResponse.js` con genérico + `requestId` (`crypto.randomUUID`), log del detalle solo en servidor; sin campo `error` ni `error.response.data` en proveedores.js/users.js y manejador global en app.js; 400 cron seguro `Expresión cron no válida` conservado. Frontend no se rompe (solo lee `msg`); FE-012 queda para después del backend.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -55,3 +55,4 @@
 | 2026-11-09 | VULN-010 | Hecho | 4a876f7 | — | login rechaza con 401 genérico si activo===false, requiereActivacion===true o sin passwordHash (no por ausencia de activo); tests/login-activa.test.js (5 casos) |
 | 2026-11-09 | VULN-011 | Hecho | a8355ea | — | completarRegistro con lista blanca de 24 campos del formulario; campos extra se ignoran; tests/completar-lista-blanca.test.js (válido 200 + inyección ignorada) |
 | 2026-11-09 | VULN-012 | Hecho | 82e07e6 | — | escapeHtml local en services/emailService.js aplicado a todo valor dinámico en los 8 correos; tests/correos-escape.test.js (5 casos: función + revisión/rechazo/bienvenida/aprobaciones) |
+| 2026-11-09 | VULN-013 | Hecho | f8856e5 | — | errores genéricos + requestId (utils/errorResponse.js) en proveedores.js/users.js/app.js; sin campo error ni response.data; tests/errores-genericos.test.js (6 casos: completar/getProveedores/verificarToken/login/cron seguro e interno) |
