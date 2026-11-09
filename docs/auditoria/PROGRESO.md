@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-004 (commits 15f6f8b front / 376490c back; docs en 0462cf8)
+- Última VULN hecha: FE-005 (decisión del usuario; sin código nuevo: mitigaciones cubiertas por VULN-009; MFA y revocación quedan pendientes)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-005 (Media) — decisión ya tomada: solo mitigaciones; registrar como cubierta por VULN-009 y seguir con FE-007 (Baja).
+- Siguiente paso: FE-007 (Baja) — no enviar el JWT a URLs de documento que no sean de la API.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -91,3 +91,4 @@
 | 2026-11-09 | FE-002 | Hecho | 4fd6979 | — | `pick: ['razonSocialProveedor']` + limpieza de `proveedor`; token en memoria pero no persistido; `__tests__/proveedor-persist.spec.js` (3 casos) |
 | 2026-11-09 | FE-003 | Hecho | 8352609 + 1f079f6 | — | Sin persistencia de usuario/rol; `/resumen` lista solo admin (caché por rol); cron no se pide a no admin; 403 avisado; tests frontend 2 suites + `tests/resumen-admin.test.js` (3) |
 | 2026-11-09 | FE-004 | Hecho | 15f6f8b + 376490c | — | Reenvío solo admin y paginado (200 por página); búsqueda con limit 200 + aviso; clave `pendientesActualizacion` alineada; `/buscar` sigue sin esAdmin por decisión; tests `__tests__/reenvio-paginado.spec.js` (2) + Dashboard (1) |
+| 2026-11-09 | FE-005 | Cubierta (decisión) | — | — | Solo mitigaciones esta ronda: rate limit y bloqueo temporal de VULN-009; Entra ID/MFA y revocación real de sesión quedan como fase futura (VULN-017) |
