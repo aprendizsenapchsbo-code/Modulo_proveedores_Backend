@@ -34,7 +34,7 @@
 
 | ID | Título corto | Severidad | Tranche / lote | Estado | Depende de |
 |---|---|---|---|---|---|
-| FE-001 | JWT en `localStorage` por `paths` obsoleto | Alta | F1 (tras B1) | **Decisión mía** (D2: HttpOnly; transición fases 1-2 ahora, 3-4 esperar a poder probar) | VULN-017/004/010 |
+| FE-001 | JWT en `localStorage` por `paths` obsoleto | Alta | F1 (tras B1) | **Hecho (parcial, opción mínima elegida por el usuario)** (commit `067f191`: `paths` → `pick: ['usuario']` y limpieza del `token` viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar; cookies HttpOnly fases 1-2 no aplicadas; test `__tests__/usuario-persist.spec.js` 3 casos) | VULN-017/004/010 |
 | FE-002 | Token de proveedor persistido en `localStorage` | Media | F1 | Pendiente | VULN-006 |
 | FE-003 | Guards/roles en `localStorage` manipulable | Media | F1 | Pendiente | VULN-003/019, VULN-001 |
 | FE-004 | Descarga lista completa desde `/buscar` y `/resumen` | Media | F2 | Pendiente | VULN-001/019 |
@@ -56,11 +56,11 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **20** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022) |
+| **Hechas** | **21** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial) |
 | **En curso** | **0** |
 | **Pendientes** | **9** |
 | **Riesgo aceptado** | **1** (VULN-018) |
-| **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
+| **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
 | **Total** | **35 = 22 + 13** ✅ |
 

@@ -1,14 +1,14 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-008 (commit 81db116; docs en este commit)
-- En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: Resumen backend en este archivo y luego seguir con frontend (FE-001 a FE-013).
+- Última VULN hecha: FE-001 (commit 067f191; docs en este commit)
+- En curso: ninguna (sin cambios a medias)
+- Siguiente paso: FE-002 (token de proveedor en localStorage) — F1, Media.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 81db116 / fix/VULN-002-frontend-documentos 10fed86
-- Modelo usado (si lo sabes): Crouton Alpha
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 4ef2e50 / fix/frontend-seguridad 067f191
+- Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-008`).
-- Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-001`).
+- Frontend (fix/frontend-seguridad): solo `docs/` sin seguimiento (npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Resumen backend (al terminar)
 - Hechas: 20 (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022).
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 89/89 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2). Sin regresiones.
-- Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
+- Frontend: 8/8 en verde (5 base + 3 de FE-001) y Dashboard.spec.js sigue rota como línea base (no arreglar, no contar como fallo nuevo).
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -37,6 +37,7 @@
 - VULN-020 (registrada como cubierta por el usuario): cubierta por VULN-009 + VULN-014; bajar a 2 MB/5 rompería negocio (hasta 7 docs). Riesgo residual aceptado.
 - VULN-021 (confirmada por el usuario, Informativa): fuera `crypto`/`mongoose`/`cloudinary`, `node:crypto` nativo y `nodemon@3.1.14`.
 - VULN-008 (confirmada por el usuario, lote B3): `npm audit fix` + `express@5.3.0`, `axios@1.21.1`, `multer@2.5.0`, `nodemailer@10.4.0`; sin altas/críticas (quedan 2 moderadas solo dev vía `nodemon/minimatch`).
+- FE-001 (elegida por el usuario, opción mínima): `pick: ['usuario']` en `usuario.js` y limpieza del token viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar. No se aplicó la cookie HttpOnly (fases 1-2) para no tocar backend/CORS; queda como opción futura.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -52,6 +53,7 @@
 - Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009 y helmet por VULN-015.
 - FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
 - VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
+- FE-001: al recargar se pierde la sesión (el token queda solo en memoria). Si molesta en el uso real, retomar la cookie HttpOnly (fases 1-2), que toca backend (login/cookie/CORS) y hay que probar cookies de terceros en el sistema real.
 - No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
@@ -78,3 +80,4 @@
 | 2026-11-09 | VULN-020 | Cubierta | — | — | Cubierta por VULN-009 + VULN-014 (rate limit + 10 MB x 10); bajar a 2 MB/5 rompería negocio; riesgo residual aceptado por el usuario |
 | 2026-11-09 | VULN-021 | Hecho | 9d4904b | — | Fuera crypto/mongoose/cloudinary, node:crypto nativo, nodemon@3.1.14; tests/dependencias-limpias.test.js (4 casos) |
 | 2026-11-09 | VULN-008 | Hecho | 81db116 | — | npm audit fix + express/axios/multer/nodemailer última; sin altas/críticas; tests/auditoria-dependencias.test.js (2 casos) |
+| 2026-11-09 | FE-001 | Hecho (parcial) | 067f191 | — | `pick: ['usuario']` + limpieza de `auth.store`; token solo en memoria (re-login al recargar); `__tests__/usuario-persist.spec.js` (3 casos) |
