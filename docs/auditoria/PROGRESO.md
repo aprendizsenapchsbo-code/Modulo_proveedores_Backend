@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-010 (commit 4a876f7)
+- Última VULN hecha: VULN-011 (commit a8355ea)
 - En curso:
-- Siguiente paso: VULN-011 (mass assignment) y siguientes (Media)
+- Siguiente paso: VULN-012 (inyección HTML en correos)
 - Bloqueos:
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 4a876f7 / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades a8355ea / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes):
 
 ## Registro
@@ -20,6 +20,7 @@
 | 2026-11-06 | VULN-007 | Hecho | d74a411 | — | Eliminados logs con valores de token (Azure, invitación, activación, registro/actualización, skipToken, datos recibidos); morgan sin URL; tests/logs-sensibles.test.js (6 casos) |
 | 2026-11-06 | VULN-009 | Hecho | 47beaf6 | — | express-rate-limit: login y activar 10/15 min (skipSuccessfulRequests), global 300/min, búsqueda/token 30/min; tests/limite-peticiones.test.js con app aislada por test (vi.resetModules + import dinámico) |
 | 2026-11-09 | VULN-010 | Hecho | 4a876f7 | — | login rechaza con 401 genérico si activo===false, requiereActivacion===true o sin passwordHash (no por ausencia de activo); tests/login-activa.test.js (5 casos) |
+| 2026-11-09 | VULN-011 | Hecho | a8355ea | — | completarRegistro con lista blanca de 24 campos del formulario; campos extra se ignoran; tests/completar-lista-blanca.test.js (válido 200 + inyección ignorada) |
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
 - VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
