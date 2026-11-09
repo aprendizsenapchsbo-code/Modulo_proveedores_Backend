@@ -3,7 +3,7 @@
 - En curso: ninguna (sin cambios a medias)
 - Siguiente paso: FE-002 (token de proveedor en localStorage) — F1, Media.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 4ef2e50 / fix/frontend-seguridad 8d80300
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 1f2155d / fix/frontend-seguridad 8d80300
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
