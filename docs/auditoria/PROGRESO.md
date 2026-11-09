@@ -3,7 +3,7 @@
 - En curso: ninguna (sin cambios a medias)
 - Siguiente paso: FE-002 (token de proveedor en localStorage) — F1, Media.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 4ef2e50 / fix/frontend-seguridad 067f191
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 4ef2e50 / fix/frontend-seguridad 8d80300
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 89/89 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2). Sin regresiones.
-- Frontend: 8/8 en verde (5 base + 3 de FE-001) y Dashboard.spec.js sigue rota como línea base (no arreglar, no contar como fallo nuevo).
+- Frontend: 9/9 en verde (5 base + 3 de FE-001 + 1 de Dashboard) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -38,6 +38,7 @@
 - VULN-021 (confirmada por el usuario, Informativa): fuera `crypto`/`mongoose`/`cloudinary`, `node:crypto` nativo y `nodemon@3.1.14`.
 - VULN-008 (confirmada por el usuario, lote B3): `npm audit fix` + `express@5.3.0`, `axios@1.21.1`, `multer@2.5.0`, `nodemailer@10.4.0`; sin altas/críticas (quedan 2 moderadas solo dev vía `nodemon/minimatch`).
 - FE-001 (elegida por el usuario, opción mínima): `pick: ['usuario']` en `usuario.js` y limpieza del token viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar. No se aplicó la cookie HttpOnly (fases 1-2) para no tocar backend/CORS; queda como opción futura.
+- Dashboard.spec.js (excepción autorizada por el usuario a la regla de AGENTS.md): se arregló el hoisting de `ref()` dentro de `vi.hoisted` y faltaba `useQuasar` en el mock de Quasar. Línea base frontend pasa a 9/9.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -81,3 +82,4 @@
 | 2026-11-09 | VULN-021 | Hecho | 9d4904b | — | Fuera crypto/mongoose/cloudinary, node:crypto nativo, nodemon@3.1.14; tests/dependencias-limpias.test.js (4 casos) |
 | 2026-11-09 | VULN-008 | Hecho | 81db116 | — | npm audit fix + express/axios/multer/nodemailer última; sin altas/críticas; tests/auditoria-dependencias.test.js (2 casos) |
 | 2026-11-09 | FE-001 | Hecho (parcial) | 067f191 | — | `pick: ['usuario']` + limpieza de `auth.store`; token solo en memoria (re-login al recargar); `__tests__/usuario-persist.spec.js` (3 casos) |
+| 2026-11-09 | — | Test | 8d80300 | — | `Dashboard.spec.js` arreglado (ref en vi.hoisted + useQuasar); línea base frontend 9/9 |
