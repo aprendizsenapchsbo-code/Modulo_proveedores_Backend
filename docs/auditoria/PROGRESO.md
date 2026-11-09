@@ -3,7 +3,7 @@
 - En curso: ninguna (sin cambios a medias)
 - Siguiente paso: FE-003 (guards/roles en localStorage) — F1, Media; es autenticación, se detendrá a pedir OK.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades e028d66 / fix/frontend-seguridad 4fd6979
+- Rama y último commit (backend / frontend): fix/vulnerabilidades ed7ebf5 / fix/frontend-seguridad 4fd6979
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
