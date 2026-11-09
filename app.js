@@ -8,6 +8,7 @@ import users from "./routes/users.js";
 import proveedores from "./routes/proveedores.js";
 import { validarEnvJwt } from "./config/jwt.js";
 import { limiteGlobal } from "./middlewares/rateLimit.js";
+import { responderError } from "./utils/errorResponse.js";
 
 // VULN-004: sin un secreto JWT real (mínimo 32 caracteres) el servidor debe
 // negarse a arrancar con un mensaje claro, en vez de usar una clave por defecto.
@@ -75,6 +76,13 @@ app.get('/api/health', (req, res) => {
 
 app.use("/api/usuario", users);
 app.use("/api/proveedor", proveedores);
+
+// VULN-013: manejador global JSON. Sin exponer stack, mensajes ni cuerpo
+// de SharePoint/axios; el detalle queda solo en el log del servidor.
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    return responderError(res, error, { msg: 'Error interno del servidor' });
+});
 
 // INICIAR SERVIDOR
 app.listen(PORT, () => {

@@ -2,6 +2,7 @@ import sharePointService from '../services/sharePointServices.js';
 import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEmpresa, enviarCorreoAprobacion, enviarCorreoAprobacionActualizacion, enviarCorreoRechazar } from "../services/emailService.js";
 import { buffer } from 'stream/consumers';
 import { obtenerExpresion, cambiarExpresion } from '../tareas/actualizacionMasiva.js';
+import { responderError } from '../utils/errorResponse.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -75,7 +76,8 @@ const httpProveedor = {
             const expresion = obtenerExpresion();
             res.json({ success: true, expresion });
         } catch (error) {
-            res.status(500).json({ success: false, msg: error.message });
+            // VULN-013: sin filtrar el detalle interno al cliente.
+            return responderError(res, error, { msg: 'Error al obtener la configuración' });
         }
     },
 
@@ -89,10 +91,12 @@ const httpProveedor = {
             await cambiarExpresion(expresion);
             res.json({ success: true, msg: 'Expresión actualizada' });
         } catch (error) {
-            res.status(400).json({
-                success: false,
-                msg: error.message
-            });
+            // VULN-013: solo el mensaje de validación seguro del servidor
+            // se devuelve tal cual; cualquier otro error es genérico.
+            if (error.message === 'Expresión cron no válida') {
+                return res.status(400).json({ success: false, msg: error.message });
+            }
+            return responderError(res, error, { status: 400, msg: 'No se pudo actualizar la configuración' });
         }
     },
 
@@ -115,12 +119,8 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('❌ Error en obtener los proveedores:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al buscar los proveedores",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al buscar los proveedores' });
         }
     },
 
@@ -317,8 +317,8 @@ const httpProveedor = {
 
             res.json({ success: true, urls, folderPath });
         } catch (error) {
-            console.error('Error al solicitar URLs de carga:', error);
-            res.status(500).json({ success: false, msg: error.message });
+            // VULN-013: sin filtrar el detalle interno al cliente.
+            return responderError(res, error, { msg: 'Error al solicitar las URLs de carga' });
         }
     },
 
@@ -415,10 +415,8 @@ const httpProveedor = {
                 msg: "Token válido"
             });
         } catch (error) {
-            res.status(500).json({
-                success: false,
-                msg: error.message
-            });
+            // VULN-013: sin filtrar el detalle interno al cliente.
+            return responderError(res, error, { msg: 'Error al verificar el token' });
         }
     },
 
@@ -438,11 +436,8 @@ const httpProveedor = {
                 data: proveedor
             })
         } catch (error) {
-            console.error('Error al obtener proveedor por token de actualización:', error);
-            res.status(500).json({
-                success: false,
-                msg: error.message
-            });
+            // VULN-013: sin filtrar el detalle interno al cliente.
+            return responderError(res, error, { msg: 'Error al obtener el proveedor' });
         }
     },
 
@@ -504,12 +499,8 @@ const httpProveedor = {
             })
 
         } catch (error) {
-            console.error('Error al enviar el correo de pre-registro:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al enviar el correo de registro",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al enviar el correo de registro' });
         }
     },
 
@@ -629,7 +620,7 @@ const httpProveedor = {
                     detalles.push({
                         correo: email,
                         exito: false,
-                        motivo: errIndividual.message || 'Error al procesar el reenvío'
+                        motivo: 'Error al procesar el reenvío'
                     });
                 }
             }
@@ -649,12 +640,8 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error general en reenviarCorreos:', error);
-            res.status(500).json({
-                success: false,
-                msg: 'Error al procesar el reenvío de correos',
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al procesar el reenvío de correos' });
         }
     },
 
@@ -815,17 +802,8 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al completar el registro:', error.message);
-            let mensaje = 'Error interno al guardar los datos'
-            if (error.response) {
-                mensaje = `Error de SharePoint: ${error.response.status} - ${JSON.stringify(error.response.data)}`;
-            } else if (error.message) {
-                mensaje = error.message;
-            }
-            res.status(500).json({
-                success: false,
-                msg: mensaje
-            });
+            // VULN-013: sin filtrar status/body de SharePoint ni error.message.
+            return responderError(res, error, { msg: 'Error interno al guardar los datos' });
         }
     },
 
@@ -983,12 +961,8 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al actualizar el proveedor:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error interno al actualizar",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error interno al actualizar' });
         }
     },
 

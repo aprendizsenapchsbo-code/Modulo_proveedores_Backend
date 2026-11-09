@@ -2,6 +2,7 @@ import usersServices from "../services/usersServices.js";
 import crypto from 'crypto';
 import { getJwtSecret } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
+import { responderError } from "../utils/errorResponse.js";
 import jwt from 'jsonwebtoken';
 import bcrypt from "bcrypt";
 
@@ -98,12 +99,8 @@ const httpUser = {
             });
     
         } catch (error) {
-            console.error('Error al iniciar sesión:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al iniciar sesión",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al iniciar sesión' });
         }
     },
 
@@ -218,12 +215,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error al crear el usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al crear el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al crear el usuario' });
         }       
     },
 
@@ -317,12 +310,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error en obtener los usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al buscar los usuarios",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al buscar los usuarios' });
         }
     },
 
@@ -382,12 +371,8 @@ const httpUser = {
             });
             
         } catch (error) {
-            console.error('Error al actualizar el usuario:', error.message),
-            res.status(500).json({
-                success: false,
-                msg: "Error al actualizar el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al actualizar el usuario' });
         }
     },
 
@@ -421,12 +406,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error al eliminar el usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al eliminar el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al eliminar el usuario' });
         }
     }
 };
