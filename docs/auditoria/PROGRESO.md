@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-003 (commits 8352609 front / 1f079f6 back; docs en e34104e)
+- Última VULN hecha: FE-004 (commits 15f6f8b front / 376490c back; docs en este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-004 (descarga de lista completa desde /buscar y /resumen) — F2, Media.
+- Siguiente paso: FE-005 (Media) — decisión ya tomada: solo mitigaciones; registrar como cubierta por VULN-009 y seguir con FE-007 (Baja).
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades (docs FE-003) / fix/frontend-seguridad 8352609
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 92/92 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2), FE-003 (3). Sin regresiones.
-- Frontend: 13/13 en verde (5 base + 3 de FE-001 + 1 de Dashboard + 3 de FE-002 + 1 de FE-003) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
+- Frontend: 16/16 en verde (5 base + 3 de FE-001 + 2 de Dashboard + 3 de FE-002 + 1 de FE-003 + 2 de FE-004) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -41,6 +41,7 @@
 - Dashboard.spec.js (excepción autorizada por el usuario a la regla de AGENTS.md): se arregló el hoisting de `ref()` dentro de `vi.hoisted` y faltaba `useQuasar` en el mock de Quasar. Línea base frontend pasa a 9/9.
 - FE-002 (confirmada por el usuario, 🟢): `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar. El token sigue en memoria hasta recargar, pero ya no se guarda en localStorage.
 - FE-003 (confirmada por el usuario, 🔴 autorización): el rol ya no se persiste (`usuario.js` sin plugin y limpieza de `auth.store`); `/resumen` da totales a todos los usuarios internos (pedido del usuario: las tarjetas se necesitan) y la lista de pre-registros solo a admin, con caché que se arma por rol para no filtrarla; `Dashboard.vue` no pide el cron a no admin; `axios.js` avisa 403 sin cerrar sesión.
+- FE-004 (elegida por el usuario, 🟢): el reenvío de correos se muestra solo a admin y pide `/buscar` por páginas de 200 hasta agotar; la búsqueda del dashboard manda `limit=200` y avisa si hay más; se alineó la clave del resumen a `pendientesActualizacion`. No se agregó ruta nueva ni `esAdmin` a `/buscar` (decisión previa).
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -58,6 +59,7 @@
 - VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
 - FE-001: al recargar se pierde la sesión (el token queda solo en memoria). Si molesta en el uso real, retomar la cookie HttpOnly (fases 1-2), que toca backend (login/cookie/CORS) y hay que probar cookies de terceros en el sistema real.
 - FE-003: las tarjetas de resumen siguen visibles para todos los usuarios internos (pedido del usuario); solo la lista de pre-registros y la campana quedan para admin.
+- FE-004: `/buscar` sigue accesible a cualquier usuario interno (sin `esAdmin`) por decisión de negocio; cada petición entrega como máximo 200 registros y ya sin tokens. Si se quiere cerrar del todo, evaluar `esAdmin` o un endpoint de solo lectura por rol en una fase futura.
 - No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
@@ -88,3 +90,4 @@
 | 2026-11-09 | — | Test | 8d80300 | — | `Dashboard.spec.js` arreglado (ref en vi.hoisted + useQuasar); línea base frontend 9/9 |
 | 2026-11-09 | FE-002 | Hecho | 4fd6979 | — | `pick: ['razonSocialProveedor']` + limpieza de `proveedor`; token en memoria pero no persistido; `__tests__/proveedor-persist.spec.js` (3 casos) |
 | 2026-11-09 | FE-003 | Hecho | 8352609 + 1f079f6 | — | Sin persistencia de usuario/rol; `/resumen` lista solo admin (caché por rol); cron no se pide a no admin; 403 avisado; tests frontend 2 suites + `tests/resumen-admin.test.js` (3) |
+| 2026-11-09 | FE-004 | Hecho | 15f6f8b + 376490c | — | Reenvío solo admin y paginado (200 por página); búsqueda con limit 200 + aviso; clave `pendientesActualizacion` alineada; `/buscar` sigue sin esAdmin por decisión; tests `__tests__/reenvio-paginado.spec.js` (2) + Dashboard (1) |

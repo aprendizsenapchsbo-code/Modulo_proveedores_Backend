@@ -37,7 +37,7 @@
 | FE-001 | JWT en `localStorage` por `paths` obsoleto | Alta | F1 (tras B1) | **Hecho (parcial, opción mínima elegida por el usuario)** (commit `067f191`: `paths` → `pick: ['usuario']` y limpieza del `token` viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar; cookies HttpOnly fases 1-2 no aplicadas; test `__tests__/usuario-persist.spec.js` 3 casos) | VULN-017/004/010 |
 | FE-002 | Token de proveedor persistido en `localStorage` | Media | F1 | **Hecho** (commit `4fd6979`: `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar; el token sigue en memoria hasta recargar pero no se guarda; test `__tests__/proveedor-persist.spec.js` 3 casos) | VULN-006 |
 | FE-003 | Guards/roles en `localStorage` manipulable | Media | F1 | **Hecho** (commits `8352609` front + `1f079f6` back: `usuario.js` sin persistencia y limpieza de `auth.store`; `Dashboard.vue` no pide el cron a no admin; `axios.js` avisa 403 sin cerrar sesión; `/resumen` entrega totales a todos y la lista de pre-registros solo a admin, con caché que no filtra; tests `__tests__/usuario-persist.spec.js` 3, `__tests__/Dashboard.spec.js` +1 y `tests/resumen-admin.test.js` 3) | VULN-003/019, VULN-001 |
-| FE-004 | Descarga lista completa desde `/buscar` y `/resumen` | Media | F2 | Pendiente | VULN-001/019 |
+| FE-004 | Descarga lista completa desde `/buscar` y `/resumen` | Media | F2 | **Hecho** (commits `15f6f8b` front + `376490c` back: `/buscar` exige JWT, pagina de verdad con máximo 200 y ya no devuelve tokens — VULN-001; `/resumen` da totales a todos y la lista solo a admin — FE-003; el reenvío de correos queda solo para admin y pide `/buscar` por páginas de 200; la búsqueda se limita a 200 con aviso; se corrigió la clave `pendientesActualizacion`; tests `__tests__/reenvio-paginado.spec.js` 2 y `__tests__/Dashboard.spec.js` +1. Riesgo residual aceptado: `/buscar` sigue sin `esAdmin` por decisión de negocio, cualquier usuario interno puede traer hasta 200 por página) | VULN-001/019 |
 | FE-005 | Sin Entra ID/MFA; logout solo cliente | Media | B2 + F2 | **Decisión mía** (D3: solo mitigaciones esta ronda — rate limit, bloqueo, revocación; Entra ID/MFA fase futura) | VULN-009/010/017 — **Cubierta por VULN-009** (no duplicar) |
 | FE-006 | Dependencias frontend con vulnerabilidades | Media | F2 | **Decisión mía** (D4: actualizar) | VULN-008 (paralelo) |
 | FE-007 | JWT enviado a URL de documento no validada | Baja | F3 | Pendiente | VULN-002 |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **23** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003) |
+| **Hechas** | **24** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004) |
 | **En curso** | **0** |
-| **Pendientes** | **7** |
+| **Pendientes** | **6** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
