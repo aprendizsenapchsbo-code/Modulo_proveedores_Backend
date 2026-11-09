@@ -1,13 +1,13 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-013 (commit 9c174f9; docs en este commit; FE-012 docs en f2de474)
+- Última VULN hecha: FE-006 parcial (commit 00c969b front, `npm audit fix`; docs en este commit; FE-013 docs en c02a665)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: **FE-006** (dependencias frontend) — lote aparte al final. Requiere tu confirmación antes de instalar/actualizar (`npm audit` reportó 19 avisos al inicio). Dependencias backend ya se actualizaron en VULN-008.
-- Bloqueos: FE-006 requiere confirmación del usuario para instalar/actualizar dependencias.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
+- Siguiente paso: revisar los **7 avisos restantes** de FE-006 y decidir si aplicar `npm audit fix --force` para `happy-dom` o actualizar `vue` de forma controlada. El backend ya está completo (20/22 VULN hechas, 1 aceptada, 1 fuera del código).
+- Bloqueos: ninguno. Cambios mayores de dependencias (`--force`/saltos de versión) requieren tu confirmación.
+- Rama y último commit (backend / frontend): fix/vulnerabilidades c02a665 / fix/frontend-seguridad 00c969b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-003`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes.
 - Frontend (fix/frontend-seguridad): solo `docs/` sin seguimiento (npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Resumen backend (al terminar)
@@ -107,3 +107,4 @@
 | 2026-11-09 | FE-011 | Hecho (solo documento) | 18e3987 | — | `docs/cabeceras-seguridad.md` con CSP Report-Only + HSTS/nosniff/Referrer-Policy/Permissions-Policy para LiteSpeed; sin activar |
 | 2026-11-09 | FE-012 | Hecho | fceebc6 | — | Errores 403/404/409/429/500/red en interceptor; ViewProveedor avisa si `success` false; Login sin código muerto; paginación sin rechazos no capturados; `errorHandler` global |
 | 2026-11-09 | FE-013 | Hecho | 9c174f9 | — | `VITE_API_URL` con respaldo; ruta de verificación alineada a `/actualizacion/:token` (corrige 404 del flujo de actualización) |
+| 2026-11-09 | FE-006 | Hecho (parcial) | 00c969b | — | `npm audit fix` (frontend, con confirmación del usuario); 22/22 pruebas OK. Quedan 7 avisos: vue/server-renderer (alto, SSR), happy-dom (alto, fix `--force` rompedor; tests usan jsdom), glob/js-beautify/editorconfig/minimatch (moderados, herramientas) |
