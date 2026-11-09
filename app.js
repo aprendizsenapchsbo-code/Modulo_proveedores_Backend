@@ -6,6 +6,7 @@ import cors from "cors";
 import morgan from "morgan";
 import users from "./routes/users.js";
 import proveedores from "./routes/proveedores.js";
+import helmet from "helmet";
 import { validarEnvJwt } from "./config/jwt.js";
 import { limiteGlobal } from "./middlewares/rateLimit.js";
 import { responderError } from "./utils/errorResponse.js";
@@ -17,6 +18,21 @@ validarEnvJwt();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// VULN-015: cabeceras de seguridad para API cross-domain.
+// Sin CSP/CORP/COEP/COOP para no romper el frontend en otro origen.
+app.disable('x-powered-by');
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: false,
+  crossOriginResourcePolicy: false,
+  hidePoweredBy: true,
+  noSniff: true,
+  frameguard: { action: 'sameorigin' },
+  hsts: { maxAge: 31536000, includeSubDomains: true },
+  referrerPolicy: { policy: 'no-referrer' }
+}));
 
 // 1. Lista blanca de orígenes permitidos
 const allowedOrigins = [
