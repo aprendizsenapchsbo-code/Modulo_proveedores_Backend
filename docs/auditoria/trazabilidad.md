@@ -21,7 +21,7 @@
 | VULN-013 | Mensajes de error revelan detalles internos | Media | B2 | **Hecho** (commit `f8856e5`: `utils/errorResponse.js` con genérico + `requestId` (`crypto.randomUUID`), log del detalle solo en servidor; sin campo `error` ni `error.response.data`; `proveedores.js`, `users.js` y manejador global en `app.js`; 400 cron seguro conservado; tests `tests/errores-genericos.test.js` 6 casos) | FE-012 — **Cubierta en coordinación** con FE-012 (mismo commit lógico en ambos repos; frontend después) |
 | VULN-014 | Carga directa a SharePoint sin validar tipo/tamaño | Media | B3 | **Hecho** (commits `8d6597b` + `32c0ff0`: `config/uploadLimits.js` único (solo `.pdf`, 10 MB, 10 files); `config/multer.js` estricto; `utils/validacionArchivo.js` con `%PDF-` en 0, `%%EOF` y contenido activo excl. streams `FlateDecode`; `controllers/proveedores.js` valida buffers y manifiesto + post-descarga en completar; `app.js` 400/413 de `multer`; `sharePointServices.js` `conflictBehavior: fail`; tests `tests/cargas-validacion.test.js` 7 + `tests/cargas-disfrazados.test.js` 4) | FE-009 + VULN-F01–F05 |
 | VULN-014b (alcance ampliado) | Detección de archivos disfrazados/peligrosos (autorizado por el usuario) | Media | B3 | **Hecho** (rechazo estricto de `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia`, `/OpenAction`, `/AA`; extensión única, sin `..`/rutas, nombre seguro por servidor; `zlib` sin dependencias nuevas; sin guardar rechazados ni loguear contenido; Frontend NO tocado) | FE-009 (UX: `accept="application/pdf"`, aviso 10 MB) + VULN-F01–F05 (misma regla) |
-| VULN-015 | Sin cabeceras de seguridad (`helmet`) | Baja | B2 | Pendiente | FE-011 (paralelo) |
+| VULN-015 | Sin cabeceras de seguridad (`helmet`) | Baja | B2 | **Hecho** (commit `8240a99`: `helmet@8.3.0` perfil API en `app.js` — `nosniff`, `frameguard SAMEORIGIN`, `hsts 31536000`, `referrer no-referrer`, sin `X-Powered-By`; sin `CSP`/`CORP`/`COEP`/`COOP` por frontend cross-domain; tests `tests/cabeceras.test.js` 3 casos) | FE-011 (paralelo; FE-011 solo docs/hosting) |
 | VULN-016 | Política de contraseñas débil y mensaje incorrecto | Baja | B2 | Pendiente | FE-009 (`ActivarCuenta`) |
 | VULN-017 | JWT sin algoritmo/emisor/audiencia, sin revocación | Baja | B2 | Pendiente | FE-001/FE-005 (cookies + logout con revocación) |
 | VULN-018 | Tokens de un solo uso expuestos en URLs | Baja | B3 | **Riesgo aceptado** (enlaces mágicos por diseño; se mitiga con expiración/estado, no se eliminan las URLs) | FE-002 |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **14** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 019, 022) |
+| **Hechas** | **15** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 019, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **15** |
+| **Pendientes** | **14** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
