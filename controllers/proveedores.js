@@ -200,30 +200,37 @@ const httpProveedor = {
     getResumen: async (req, res) => {
         try {
             const ahora = Date.now();
+            const esAdminUsuario = req.usuario?.rol === 'admin';
 
-            if (cacheResumen.data && (ahora - cacheResumen.timestamp) < CACHE_TTL) {
-                return res.json({ success: true, ...cacheResumen.data });
+            let datos = cacheResumen.data;
+            if (!datos || (ahora - cacheResumen.timestamp) >= CACHE_TTL) {
+                // Reutilizamos la función paralela
+                const todos = await sharePointService.searchSuppliers({});
+
+                datos = {
+                    total: todos.length,
+                    preRegistroLista: todos.filter(p => p.estadoProveedor === 'Pre-registro'),
+                    pendientes: todos.filter(p => p.estadoProveedor === 'Pendiente Actualización').length
+                };
+
+                cacheResumen = { data: datos, timestamp: ahora };
             }
-            // Reutilizamos la función paralela
-            const todos = await sharePointService.searchSuppliers({});
 
-            const preRegistroLista = todos.filter(p => p.estadoProveedor === 'Pre-registro');
-            const pendientes = todos.filter(p => p.estadoProveedor === 'Pendiente Actualización').length;
-
-            const payload = {
-                total: todos.length,
-                preRegistro: {
-                    count: preRegistroLista.length,
-                    lista: preRegistroLista
-                },
-                pendientesActualización: pendientes
-            };
-
-            cacheResumen = { data: payload, timestamp: ahora };
-
+            // FE-003: los totales son para todos los usuarios internos, pero la
+            // lista de pre-registros (con datos personales) solo para admin.
+            // La respuesta se arma por petición para que el caché no la filtre.
             res.json({
                 success: true,
-                ...payload
+                total: datos.total,
+                pendientesActualización: datos.pendientes,
+                ...(esAdminUsuario
+                    ? {
+                        preRegistro: {
+                            count: datos.preRegistroLista.length,
+                            lista: datos.preRegistroLista
+                        }
+                    }
+                    : {})
             });
         } catch (error) {
             console.error('Error al obtener pre-registros:', error);
