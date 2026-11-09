@@ -35,7 +35,7 @@
 | ID | Título corto | Severidad | Tranche / lote | Estado | Depende de |
 |---|---|---|---|---|---|
 | FE-001 | JWT en `localStorage` por `paths` obsoleto | Alta | F1 (tras B1) | **Hecho (parcial, opción mínima elegida por el usuario)** (commit `067f191`: `paths` → `pick: ['usuario']` y limpieza del `token` viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar; cookies HttpOnly fases 1-2 no aplicadas; test `__tests__/usuario-persist.spec.js` 3 casos) | VULN-017/004/010 |
-| FE-002 | Token de proveedor persistido en `localStorage` | Media | F1 | Pendiente | VULN-006 |
+| FE-002 | Token de proveedor persistido en `localStorage` | Media | F1 | **Hecho** (commit `4fd6979`: `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar; el token sigue en memoria hasta recargar pero no se guarda; test `__tests__/proveedor-persist.spec.js` 3 casos) | VULN-006 |
 | FE-003 | Guards/roles en `localStorage` manipulable | Media | F1 | Pendiente | VULN-003/019, VULN-001 |
 | FE-004 | Descarga lista completa desde `/buscar` y `/resumen` | Media | F2 | Pendiente | VULN-001/019 |
 | FE-005 | Sin Entra ID/MFA; logout solo cliente | Media | B2 + F2 | **Decisión mía** (D3: solo mitigaciones esta ronda — rate limit, bloqueo, revocación; Entra ID/MFA fase futura) | VULN-009/010/017 — **Cubierta por VULN-009** (no duplicar) |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **21** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial) |
+| **Hechas** | **22** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002) |
 | **En curso** | **0** |
-| **Pendientes** | **9** |
+| **Pendientes** | **8** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |

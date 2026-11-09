@@ -1,13 +1,13 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-001 (commit 067f191; docs en este commit)
+- Última VULN hecha: FE-002 (commit 4fd6979; docs en este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-002 (token de proveedor en localStorage) — F1, Media.
+- Siguiente paso: FE-003 (guards/roles en localStorage) — F1, Media; es autenticación, se detendrá a pedir OK.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 1f2155d / fix/frontend-seguridad 8d80300
+- Rama y último commit (backend / frontend): fix/vulnerabilidades e028d66 / fix/frontend-seguridad 4fd6979
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-001`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-002`).
 - Frontend (fix/frontend-seguridad): solo `docs/` sin seguimiento (npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Resumen backend (al terminar)
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 89/89 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2). Sin regresiones.
-- Frontend: 9/9 en verde (5 base + 3 de FE-001 + 1 de Dashboard) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
+- Frontend: 12/12 en verde (5 base + 3 de FE-001 + 1 de Dashboard + 3 de FE-002) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -39,6 +39,7 @@
 - VULN-008 (confirmada por el usuario, lote B3): `npm audit fix` + `express@5.3.0`, `axios@1.21.1`, `multer@2.5.0`, `nodemailer@10.4.0`; sin altas/críticas (quedan 2 moderadas solo dev vía `nodemon/minimatch`).
 - FE-001 (elegida por el usuario, opción mínima): `pick: ['usuario']` en `usuario.js` y limpieza del token viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar. No se aplicó la cookie HttpOnly (fases 1-2) para no tocar backend/CORS; queda como opción futura.
 - Dashboard.spec.js (excepción autorizada por el usuario a la regla de AGENTS.md): se arregló el hoisting de `ref()` dentro de `vi.hoisted` y faltaba `useQuasar` en el mock de Quasar. Línea base frontend pasa a 9/9.
+- FE-002 (confirmada por el usuario, 🟢): `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar. El token sigue en memoria hasta recargar, pero ya no se guarda en localStorage.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -83,3 +84,4 @@
 | 2026-11-09 | VULN-008 | Hecho | 81db116 | — | npm audit fix + express/axios/multer/nodemailer última; sin altas/críticas; tests/auditoria-dependencias.test.js (2 casos) |
 | 2026-11-09 | FE-001 | Hecho (parcial) | 067f191 | — | `pick: ['usuario']` + limpieza de `auth.store`; token solo en memoria (re-login al recargar); `__tests__/usuario-persist.spec.js` (3 casos) |
 | 2026-11-09 | — | Test | 8d80300 | — | `Dashboard.spec.js` arreglado (ref en vi.hoisted + useQuasar); línea base frontend 9/9 |
+| 2026-11-09 | FE-002 | Hecho | 4fd6979 | — | `pick: ['razonSocialProveedor']` + limpieza de `proveedor`; token en memoria pero no persistido; `__tests__/proveedor-persist.spec.js` (3 casos) |
