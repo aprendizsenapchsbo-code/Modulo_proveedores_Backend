@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-010 (commit 3f3336a; docs en este commit; FE-009 docs en 1c10dfa)
+- Última VULN hecha: FE-011 (documento en commit 18e3987; docs en este commit; FE-010 docs en e43eaf0)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-011 (Baja) — solo documento `docs/cabeceras-seguridad.md`; no activar cabeceras.
+- Siguiente paso: FE-012 (Informativa) — manejo de errores inconsistente.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -46,6 +46,7 @@
 - FE-008 (🟢): documentos abiertos con `noopener,noreferrer` y el enlace de `ViewProveedor.vue` con `rel="noopener noreferrer"`.
 - FE-009 (🟢, solo UX): `utils/archivoPdf.js` exige un solo `.pdf` en `ViewProveedor.vue`; `ActivarCuenta.vue` sube el mínimo a 12 para coincidir con VULN-016. El control real sigue en el backend (VULN-014/011/016); no se añadieron validadores de NIT/correo en el servidor.
 - FE-010 (🟢): se quitaron los logs con token, usuario/rol, razón social, cuerpos y respuestas; los errores se registran solo con `error.message`.
+- FE-011 (🔵, solo documento): `docs/cabeceras-seguridad.md` con CSP Report-Only y cabeceras para LiteSpeed; no se activó nada; lo aplica y valida el hosting.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -57,7 +58,7 @@
 - VULN-018 (aceptada): enlaces mágicos en URL, mitigado con expiración/estado + CORS filtrado.
 - D2: HttpOnly solo fases 1 y 2; fases 3 y 4 aparcadas hasta probar con sistema real.
 - FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
-- FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada.
+- FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada. El documento está en el commit 18e3987; falta que el hosting lo aplique y valide los reportes antes de pasar a bloqueo.
 - Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009 y helmet por VULN-015.
 - FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
 - VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
@@ -101,3 +102,4 @@
 | 2026-11-09 | FE-008 | Hecho | 783507a | — | `window.open(..., 'noopener,noreferrer')` en Dashboard y `rel="noopener noreferrer"` en ViewProveedor; sin pruebas nuevas (solo atributos) |
 | 2026-11-09 | FE-009 | Hecho | 82cf466 | — | `utils/archivoPdf.js` (un solo .pdf) en ViewProveedor; ActivarCuenta mínimo 12; `__tests__/archivo-pdf.spec.js` (3); backend sigue siendo la autoridad |
 | 2026-11-09 | FE-010 | Hecho | 3f3336a | — | Fuera logs con token/PII/cuerpos; errores solo con `error.message`; sin pruebas nuevas (limpieza de logs) |
+| 2026-11-09 | FE-011 | Hecho (solo documento) | 18e3987 | — | `docs/cabeceras-seguridad.md` con CSP Report-Only + HSTS/nosniff/Referrer-Policy/Permissions-Policy para LiteSpeed; sin activar |
