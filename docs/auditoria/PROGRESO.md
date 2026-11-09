@@ -1,17 +1,17 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-016 (commit 5b78d0f; docs en este commit)
+- Última VULN hecha: VULN-017 (commit 6eac187; docs en este commit)
 - En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: VULN-017 (JWT sin algoritmo/emisor/audiencia, sin revocación) — B2, Baja; leer config/jwt.js y middlewares antes de cambiar.
+- Siguiente paso: VULN-020 (subida en memoria sin límite global, DoS) — B3, Baja; leer config/multer.js y app.js antes de cambiar. VULN-018 aceptada (no se ejecuta).
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 5b78d0f / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 6eac187 / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes): Crouton Alpha
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-016`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-017`).
 - Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Estado de las pruebas vs línea base
-- Backend: 79/79 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4). Sin regresiones.
+- Backend: 83/83 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4). Sin regresiones.
 - Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
@@ -28,6 +28,7 @@
 - VULN-014 + VULN-014b (alcance ampliado autorizado, 🔴): solo `multer`, máximo 10 docs (Persona Jurídica Colombia 7, exterior 5 + margen), solo `.pdf` 10 MB en `config/uploadLimits.js`; `utils/validacionArchivo.js` con `%PDF-` en 0, `%%EOF`, extensión única, `zlib` para streams y rechazo estricto de `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia`, `/OpenAction`, `/AA`; `controllers/proveedores.js` valida buffers y manifiesto + post-descarga en completar; `sharePointServices.js` `conflictBehavior: fail`; `app.js` 400/413 de `multer`; sin dependencias nuevas. Frontend NO tocado.
 - VULN-015 (confirmada por el usuario con perfil API): `helmet@8.3.0` en `app.js` con `nosniff`, `frameguard SAMEORIGIN`, `hsts 31536000`, `referrer no-referrer`, sin `X-Powered-By`; sin `CSP`/`CORP`/`COEP`/`COOP` por frontend cross-domain.
 - VULN-016 (confirmada por el usuario, 🔴 autenticación): `activarCuenta` mínimo 12 y mensaje correcto; sin complejidad ni HIBP; login no valida longitud (cuentas ya creadas con 8 siguen entrando). `ActivarCuenta.vue` pasa a 12 en FE-009.
+- VULN-017 (mínimo confirmado, 🔴 autenticación): `config/jwt.js` con `HS256` + `modulo-proveedores`/`modulo-proveedores-web`; `login` y `validarJWT` firman/verifican con `alg/iss/aud`; tokens viejos se invalidan. Revocación/logout real pendiente (FE-001/FE-005).
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -40,8 +41,9 @@
 - D2: HttpOnly solo fases 1 y 2; fases 3 y 4 aparcadas hasta probar con sistema real.
 - FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
 - FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada.
-- Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009.
+- Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009 y helmet por VULN-015.
 - FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
+- VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
 - No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
@@ -64,3 +66,4 @@
 | 2026-11-09 | VULN-014 | Hecho | 8d6597b + 32c0ff0 | — | solo multer PDF 10MB (config/uploadLimits.js, multer estricto, %-PDF/%%EOF, fail en SharePoint, app 400/413) + rechazo estricto contenido activo con zlib (Completar post-descarga); tests/cargas-validacion.test.js (7) + tests/cargas-disfrazados.test.js (4); Frontend NO tocado |
 | 2026-11-09 | VULN-015 | Hecho | 8240a99 | — | helmet@8.3.0 perfil API en app.js (nosniff/frameguard/hsts/referrer, sin CSP/CORP/COEP/COOP); tests/cabeceras.test.js (3: health/preflight/error) |
 | 2026-11-09 | VULN-016 | Hecho | 5b78d0f | — | activarCuenta mínimo 12 y mensaje correcto; tests/activar-password.test.js (4: 8/11 rechazan, 12 acepta, no-texto rechaza); login sin validar longitud |
+| 2026-11-09 | VULN-017 | Hecho (parcial) | 6eac187 | — | JWT mínimo HS256 + iss/aud en login/validarJWT; tokens viejos inválidos; tests/jwt-claims.test.js (4: login con claims, válido 200, sin iss/aud 401, otro iss 401); revocación pendiente |

@@ -23,7 +23,7 @@
 | VULN-014b (alcance ampliado) | Detección de archivos disfrazados/peligrosos (autorizado por el usuario) | Media | B3 | **Hecho** (rechazo estricto de `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia`, `/OpenAction`, `/AA`; extensión única, sin `..`/rutas, nombre seguro por servidor; `zlib` sin dependencias nuevas; sin guardar rechazados ni loguear contenido; Frontend NO tocado) | FE-009 (UX: `accept="application/pdf"`, aviso 10 MB) + VULN-F01–F05 (misma regla) |
 | VULN-015 | Sin cabeceras de seguridad (`helmet`) | Baja | B2 | **Hecho** (commit `8240a99`: `helmet@8.3.0` perfil API en `app.js` — `nosniff`, `frameguard SAMEORIGIN`, `hsts 31536000`, `referrer no-referrer`, sin `X-Powered-By`; sin `CSP`/`CORP`/`COEP`/`COOP` por frontend cross-domain; tests `tests/cabeceras.test.js` 3 casos) | FE-011 (paralelo; FE-011 solo docs/hosting) |
 | VULN-016 | Política de contraseñas débil y mensaje incorrecto | Baja | B2 | **Hecho** (commit `5b78d0f`: `controllers/users.js` `activarCuenta` mínimo 12 y mensaje correcto, chequeo de texto; sin complejidad ni HIBP; login no valida longitud; tests `tests/activar-password.test.js` 4 casos) | FE-009 (`ActivarCuenta` pasa a 12 en frontend) |
-| VULN-017 | JWT sin algoritmo/emisor/audiencia, sin revocación | Baja | B2 | Pendiente | FE-001/FE-005 (cookies + logout con revocación) |
+| VULN-017 | JWT sin algoritmo/emisor/audiencia, sin revocación | Baja | B2 | **Hecho (parcial, revocación pendiente)** (commit `6eac187`: `config/jwt.js` con `HS256` + `modulo-proveedores`/`modulo-proveedores-web`; `controllers/users.js` y `middlewares/validar-jwt.js` firman/verifican con `alg/iss/aud`; tokens viejos se invalidan; tests `tests/jwt-claims.test.js` 4 + helpers actualizados en 7 suites) | FE-001/FE-005 (cookies HttpOnly + logout con revocación real, fase futura) |
 | VULN-018 | Tokens de un solo uso expuestos en URLs | Baja | B3 | **Riesgo aceptado** (enlaces mágicos por diseño; se mitiga con expiración/estado, no se eliminan las URLs) | FE-002 |
 | VULN-019 | Cron legible por cualquier autenticado | Baja | B1 | **Hecho** (commit `0ef5999`: `routes/proveedores.js` con `validarJWT, esAdmin` en `GET /admin/cron-config`; tests en `tests/cron-config.test.js`: 401 sin token, 403 no admin, 200 admin) | Pieza del frontend que lo pide a todos (FE-003/FE-004) |
 | VULN-020 | Subida en memoria sin límite global (DoS) | Baja | B3 | Pendiente | FE-009 |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **16** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 016, 019, 022) |
+| **Hechas** | **17** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **13** |
+| **Pendientes** | **12** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
