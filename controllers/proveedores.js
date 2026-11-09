@@ -222,7 +222,7 @@ const httpProveedor = {
             res.json({
                 success: true,
                 total: datos.total,
-                pendientesActualización: datos.pendientes,
+                pendientesActualizacion: datos.pendientes,
                 ...(esAdminUsuario
                     ? {
                         preRegistro: {

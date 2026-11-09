@@ -112,7 +112,7 @@ describe('FE-003: /resumen según rol', () => {
 
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(2);
-    expect(r.body.pendientesActualización).toBe(1);
+    expect(r.body.pendientesActualizacion).toBe(1);
     expect(r.body.preRegistro).toBeUndefined();
   });
 });
