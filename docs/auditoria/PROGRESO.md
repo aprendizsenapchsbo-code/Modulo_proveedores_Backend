@@ -1,10 +1,43 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-011 (commit a8355ea)
-- En curso:
-- Siguiente paso: VULN-012 (inyección HTML en correos)
-- Bloqueos:
-- Rama y último commit (backend / frontend): fix/vulnerabilidades a8355ea / fix/VULN-002-frontend-documentos 10fed86
-- Modelo usado (si lo sabes):
+- Última VULN hecha: VULN-012 (commit 82e07e6; docs en este commit)
+- En curso: ninguna (sesión cerrada; sin cambios a medias)
+- Siguiente paso: VULN-013 (mensajes de error revelan detalles internos) — coordinar con FE-012 en ambos repos; es 🔴 (formato de la API: no devolver `error.message` ni `error.response.data`; mensaje genérico + requestId). Detenerse y mostrar archivos, cambio, riesgo y pruebas antes de cambiar.
+- Bloqueos: ninguno.
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 82e07e6 / fix/VULN-002-frontend-documentos 10fed86
+- Modelo usado (si lo sabes): Crouton Alpha
+
+## Archivos sin commit (git status, al cierre)
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-012`).
+- Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
+- Este PROGRESO.md y trazabilidad.md incluyen el cierre de VULN-011 pendiente de la sesión anterior, commiteado junto a VULN-012 como pedía la nota anterior.
+
+## Estado de las pruebas vs línea base
+- Backend: 55/55 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5). Sin regresiones.
+- Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
+
+## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
+- VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
+- VULN-004: JWT_SECRET con mínimo 32 caracteres; sin secreto el servidor se niega a prenderse. Requiere verificación/rotación en producción antes de desplegar (ver docs/requisitos-despliegue.md).
+- VULN-006: expiración 15 días, sin invalidar al primer uso; transición por fechaRegistroInicial si falta tokenRegistroExpiracion; sin fecha se acepta en transición. No sobrescribir otra razón social.
+- VULN-002: frontend fetch+blob con x-token (commit 10fed86) -> desplegar el frontend antes que el backend. Descarga con validarJWT sin esAdmin, validación contra Documentos, rechazo traversal, attachment+nosniff.
+- VULN-003: no admin solo puede cambiar nombre (lista blanca). Admin sí puede cambiar rol/activo.
+- VULN-009: express-rate-limit instalado (8.7.3). Login y activar 10/15 min con skipSuccessfulRequests; global 300/min en /api; búsqueda/token 30/min. Sin trust proxy a ciegas.
+- VULN-010: login rechaza con 401 genérico si activo===false, requiereActivacion===true o sin passwordHash; no por ausencia de activo.
+- VULN-011: lista blanca de 24 campos sacada de ViewProveedor.vue bodyFinalSharePoint; resto se ignora.
+- VULN-012: `escapeHtml` local (sin dependencia nueva) exportado desde services/emailService.js; aplicado a todo valor dinámico en los 8 correos (razón social, representante, NIT/DV, correo, teléfono, comentarioAprobacion, URLs y nombre corto de bienvenida, conteos del resumen). Sin cambio de rutas ni de formato de respuestas.
+- En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main.
+
+## Pendientes del usuario (decisiones y cambios fuera del código)
+- VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
+- VULN-005 (fuera del código): rotar credenciales versionadas en historial Git y purgar con git filter-repo/BFG.
+- VULN-006: decidir si las invitaciones sin tokenRegistroExpiracion ni fechaRegistroInicial reciben 15 días desde el despliegue o exigen reenvío.
+- VULN-002: desplegar primero el frontend (10fed86) y después el backend (1250208).
+- /buscar (VULN-001 adaptada): queda con validarJWT sin esAdmin. Riesgo aceptado; futuro cambio en rama aparte coordinada con FE-004.
+- VULN-018 (aceptada): enlaces mágicos en URL, mitigado con expiración/estado + CORS filtrado.
+- D2: HttpOnly solo fases 1 y 2; fases 3 y 4 aparcadas hasta probar con sistema real.
+- FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
+- FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada.
+- Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009.
 
 ## Registro
 | Fecha | ID | Estado | Commit | Modelo | Nota |
@@ -21,15 +54,4 @@
 | 2026-11-06 | VULN-009 | Hecho | 47beaf6 | — | express-rate-limit: login y activar 10/15 min (skipSuccessfulRequests), global 300/min, búsqueda/token 30/min; tests/limite-peticiones.test.js con app aislada por test (vi.resetModules + import dinámico) |
 | 2026-11-09 | VULN-010 | Hecho | 4a876f7 | — | login rechaza con 401 genérico si activo===false, requiereActivacion===true o sin passwordHash (no por ausencia de activo); tests/login-activa.test.js (5 casos) |
 | 2026-11-09 | VULN-011 | Hecho | a8355ea | — | completarRegistro con lista blanca de 24 campos del formulario; campos extra se ignoran; tests/completar-lista-blanca.test.js (válido 200 + inyección ignorada) |
-
-## Pendientes del usuario (decisiones y cambios fuera del código)
-- VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
-- VULN-005 (fuera del código): rotar credenciales versionadas en historial Git y purgar con git filter-repo/BFG.
-- VULN-006: expiración 15 días, sin invalidar al primer uso, transición para invitaciones sin tokenRegistroExpiracion (decidir si se conceden 15 días desde el despliegue o se exige reenvío).
-- VULN-002: despliegue solo después de corregir el frontend (fetch + blob con x-token) — ver B1.
-- /buscar (VULN-001 adaptada): queda con validarJWT sin esAdmin. Riesgo aceptado por requerimiento de negocio; futuros cambios deben hacerse en rama aparte y coordinada con FE-004.
-- VULN-018 (aceptada): enlaces mágicos en URL, mitigado con expiración/estado + CORS filtrado.
-- D2: HttpOnly solo fases 1 y 2; fases 3 y 4 aparcadas hasta probar con sistema real.
-- FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
-- FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada.
-- Dependencias frontend y backend en lote aparte al final.
+| 2026-11-09 | VULN-012 | Hecho | 82e07e6 | — | escapeHtml local en services/emailService.js aplicado a todo valor dinámico en los 8 correos; tests/correos-escape.test.js (5 casos: función + revisión/rechazo/bienvenida/aprobaciones) |
