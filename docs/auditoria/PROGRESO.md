@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-006 parcial (commit 00c969b front, `npm audit fix`; docs en este commit; FE-013 docs en c02a665)
+- Última VULN hecha: FE-006 parcial (commits `00c969b`, `e7028bc` front: audit fix + `--force` + `vue@3.5.45`; docs en este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: revisar los **7 avisos restantes** de FE-006 y decidir si aplicar `npm audit fix --force` para `happy-dom` o actualizar `vue` de forma controlada. El backend ya está completo (20/22 VULN hechas, 1 aceptada, 1 fuera del código).
-- Bloqueos: ninguno. Cambios mayores de dependencias (`--force`/saltos de versión) requieren tu confirmación.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades c02a665 / fix/frontend-seguridad 00c969b
+- Siguiente paso: decidir si resolver los **5 moderados restantes** de FE-006 (cadena `@vue/test-utils` → `js-beautify`/`glob`/`editorconfig`/`minimatch`, solo dev). Puede requerir `--force` o actualizar `@vue/test-utils`. El backend ya está completo.
+- Bloqueos: ninguno. Cambios rompedores de dependencias requieren tu confirmación.
+- Rama y último commit (backend / frontend): fix/vulnerabilidades c02a665 / fix/frontend-seguridad e7028bc
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
@@ -107,4 +107,4 @@
 | 2026-11-09 | FE-011 | Hecho (solo documento) | 18e3987 | — | `docs/cabeceras-seguridad.md` con CSP Report-Only + HSTS/nosniff/Referrer-Policy/Permissions-Policy para LiteSpeed; sin activar |
 | 2026-11-09 | FE-012 | Hecho | fceebc6 | — | Errores 403/404/409/429/500/red en interceptor; ViewProveedor avisa si `success` false; Login sin código muerto; paginación sin rechazos no capturados; `errorHandler` global |
 | 2026-11-09 | FE-013 | Hecho | 9c174f9 | — | `VITE_API_URL` con respaldo; ruta de verificación alineada a `/actualizacion/:token` (corrige 404 del flujo de actualización) |
-| 2026-11-09 | FE-006 | Hecho (parcial) | 00c969b | — | `npm audit fix` (frontend, con confirmación del usuario); 22/22 pruebas OK. Quedan 7 avisos: vue/server-renderer (alto, SSR), happy-dom (alto, fix `--force` rompedor; tests usan jsdom), glob/js-beautify/editorconfig/minimatch (moderados, herramientas) |
+| 2026-11-09 | FE-006 | Hecho (parcial) | 00c969b, e7028bc | — | `npm audit fix`, `--force` (happy-dom) y `vue@3.5.45` (con confirmación); 22/22 pruebas OK. Quedan 5 moderados dev: `glob`/`js-beautify`/`editorconfig`/`minimatch` vía `@vue/test-utils` |
