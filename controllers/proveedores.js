@@ -664,8 +664,28 @@ const httpProveedor = {
             const { token } = req.params;
             const {
                 archivosSubidos,
-                ...datos
+                ...datosCrudos
             } = req.body;
+
+            // VULN-011: lista blanca de campos del formulario (los que envía
+            // ViewProveedor.vue). Cualquier otro campo del cliente (tokens,
+            // estados, fechas, año, etc.) se ignora y no entra en la ficha.
+            const CAMPOS_PERMITIDOS = [
+                'Pais', 'NIT', 'DV', 'RazonSocial', 'DireccionNotificacion',
+                'Telefono', 'Ciudad',
+                'NombreRepresentante', 'TipoDocumentoRepresentante',
+                'NumeroIdentificacion', 'TelefonoRepresentante',
+                'CorreoElectronicoRepresentante',
+                'NombreRepresentanteComercial', 'CargoRepresentanteComercial',
+                'TelefonoRepresentanteComercial', 'CorreoElectronicoRepresentanteComercial',
+                'NombresApellidosResponsable', 'CargoResponsableFacturacion',
+                'CorreoElectronicoResponsable',
+                'TipoContribuyente', 'TipoProveedor', 'OtroTipoProveedor',
+                'AutorizaDatosPersonales', 'AutorizaConflictos'
+            ];
+            const datos = Object.fromEntries(
+                Object.entries(datosCrudos || {}).filter(([k]) => CAMPOS_PERMITIDOS.includes(k))
+            );
 
             // VULN-007: no se registran los datos ni el token.
             console.log('Completando registro:');
