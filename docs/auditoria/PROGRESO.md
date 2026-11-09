@@ -1,13 +1,13 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-017 (commit 6eac187; docs en este commit)
+- Última VULN hecha: VULN-020 (cubierta por VULN-009 + VULN-014; docs en este commit)
 - En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: VULN-020 (subida en memoria sin límite global, DoS) — B3, Baja; leer config/multer.js y app.js antes de cambiar. VULN-018 aceptada (no se ejecuta).
+- Siguiente paso: VULN-021 (dependencias obsoletas o sin uso) — B3, Informativa; necesita instalar/actualizar dependencias (detenerse a pedir OK).
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 6eac187 / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades ec2c5cb / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes): Crouton Alpha
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-017`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-020`).
 - Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Estado de las pruebas vs línea base
@@ -29,6 +29,7 @@
 - VULN-015 (confirmada por el usuario con perfil API): `helmet@8.3.0` en `app.js` con `nosniff`, `frameguard SAMEORIGIN`, `hsts 31536000`, `referrer no-referrer`, sin `X-Powered-By`; sin `CSP`/`CORP`/`COEP`/`COOP` por frontend cross-domain.
 - VULN-016 (confirmada por el usuario, 🔴 autenticación): `activarCuenta` mínimo 12 y mensaje correcto; sin complejidad ni HIBP; login no valida longitud (cuentas ya creadas con 8 siguen entrando). `ActivarCuenta.vue` pasa a 12 en FE-009.
 - VULN-017 (mínimo confirmado, 🔴 autenticación): `config/jwt.js` con `HS256` + `modulo-proveedores`/`modulo-proveedores-web`; `login` y `validarJWT` firman/verifican con `alg/iss/aud`; tokens viejos se invalidan. Revocación/logout real pendiente (FE-001/FE-005).
+- VULN-020 (registrada como cubierta por el usuario): cubierta por VULN-009 + VULN-014; bajar a 2 MB/5 rompería negocio (hasta 7 docs). Riesgo residual aceptado.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -67,3 +68,4 @@
 | 2026-11-09 | VULN-015 | Hecho | 8240a99 | — | helmet@8.3.0 perfil API en app.js (nosniff/frameguard/hsts/referrer, sin CSP/CORP/COEP/COOP); tests/cabeceras.test.js (3: health/preflight/error) |
 | 2026-11-09 | VULN-016 | Hecho | 5b78d0f | — | activarCuenta mínimo 12 y mensaje correcto; tests/activar-password.test.js (4: 8/11 rechazan, 12 acepta, no-texto rechaza); login sin validar longitud |
 | 2026-11-09 | VULN-017 | Hecho (parcial) | 6eac187 | — | JWT mínimo HS256 + iss/aud en login/validarJWT; tokens viejos inválidos; tests/jwt-claims.test.js (4: login con claims, válido 200, sin iss/aud 401, otro iss 401); revocación pendiente |
+| 2026-11-09 | VULN-020 | Cubierta | — | — | Cubierta por VULN-009 + VULN-014 (rate limit + 10 MB x 10); bajar a 2 MB/5 rompería negocio; riesgo residual aceptado por el usuario |
