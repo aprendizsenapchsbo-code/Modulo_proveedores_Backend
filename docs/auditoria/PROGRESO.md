@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-011 (documento en commit 18e3987; docs en este commit; FE-010 docs en e43eaf0)
-- En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-012 (Informativa) — manejo de errores inconsistente.
+- Última VULN hecha: FE-012 (commit fceebc6; docs en este commit; FE-011 docs en 2eb2916)
+- En curso: FE-013 (Informativa) — URL de API por `VITE_*` y ruta de actualización alineada.
+- Siguiente paso: aplicar FE-013 (D6/D7 ya decididos). FE-006 (dependencias frontend) queda para el lote final de dependencias.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -47,6 +47,7 @@
 - FE-009 (🟢, solo UX): `utils/archivoPdf.js` exige un solo `.pdf` en `ViewProveedor.vue`; `ActivarCuenta.vue` sube el mínimo a 12 para coincidir con VULN-016. El control real sigue en el backend (VULN-014/011/016); no se añadieron validadores de NIT/correo en el servidor.
 - FE-010 (🟢): se quitaron los logs con token, usuario/rol, razón social, cuerpos y respuestas; los errores se registran solo con `error.message`.
 - FE-011 (🔵, solo documento): `docs/cabeceras-seguridad.md` con CSP Report-Only y cabeceras para LiteSpeed; no se activó nada; lo aplica y valida el hosting.
+- FE-012 (🟢): interceptor con avisos para 403/404/409/429/500/red; ViewProveedor no falla en silencio si `success` es false; sin función muerta en Login; rechazos de paginación capturados; `errorHandler` global.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -103,3 +104,4 @@
 | 2026-11-09 | FE-009 | Hecho | 82cf466 | — | `utils/archivoPdf.js` (un solo .pdf) en ViewProveedor; ActivarCuenta mínimo 12; `__tests__/archivo-pdf.spec.js` (3); backend sigue siendo la autoridad |
 | 2026-11-09 | FE-010 | Hecho | 3f3336a | — | Fuera logs con token/PII/cuerpos; errores solo con `error.message`; sin pruebas nuevas (limpieza de logs) |
 | 2026-11-09 | FE-011 | Hecho (solo documento) | 18e3987 | — | `docs/cabeceras-seguridad.md` con CSP Report-Only + HSTS/nosniff/Referrer-Policy/Permissions-Policy para LiteSpeed; sin activar |
+| 2026-11-09 | FE-012 | Hecho | fceebc6 | — | Errores 403/404/409/429/500/red en interceptor; ViewProveedor avisa si `success` false; Login sin código muerto; paginación sin rechazos no capturados; `errorHandler` global |

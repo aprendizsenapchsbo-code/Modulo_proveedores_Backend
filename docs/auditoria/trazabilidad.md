@@ -45,7 +45,7 @@
 | FE-009 | Validaciones solo en cliente | Baja | F3 / B3 | **Hecho** (commit `82cf466`: `utils/archivoPdf.js` exige un solo `.pdf` y se usa en `ViewProveedor.vue`; `ActivarCuenta.vue` pasa a mínimo 12 y el medidor se alinea; el control real sigue en el backend: VULN-014/011/016; tests `__tests__/archivo-pdf.spec.js` 3) | VULN-011/014/016 |
 | FE-010 | Tokens/PII impresos en consola | Baja | F4 | **Hecho** (commit `3f3336a`: fuera los `console.log` con respuesta de login, token de registro, usuario/rol, razón social, cuerpos y respuestas; los `console.error` quedan solo con `error.message`; `AprobarPreRegistro` y `proveedor.js` limpiados) | VULN-007 (paralelo) |
 | FE-011 | Sin CSP ni cabeceras propias | Baja | F4 (`docs/cabeceras-seguridad.md`, `.htaccess` en carpeta app) | **Hecho (solo documento)** (commit `18e3987`: `docs/cabeceras-seguridad.md` con CSP en Report-Only, HSTS, `nosniff`, Referrer-Policy y Permissions-Policy para LiteSpeed/`.htaccess`; no se activó nada; queda que el hosting lo aplique y valide los reportes) | VULN-015 + 🔵 LiteSpeed/WordPress |
-| FE-012 | Errores inconsistentes / mensajes internos | Informativa | F4 / B2 | Pendiente | VULN-013 — **Cubierta en coordinación** |
+| FE-012 | Errores inconsistentes / mensajes internos | Informativa | F4 / B2 | **Hecho** (commit `fceebc6`: `axios.js` maneja 403/404/409/429/500 y errores de red con avisos; `ViewProveedor.vue` avisa si `success` es false; `Login.vue` sin función muerta; `Dashboard.vue` captura rechazos de paginación/recarga; `main.js` con `errorHandler` global) | VULN-013 — **Cubierta en coordinación** |
 | FE-013 | URL API hardcodeada; ruta actualización desalineada | Informativa | F5 | **Decisión mía** (D6: `VITE_*` por entorno; D7: frontend a `/actualizacion/:token`) | Contrato de rutas backend |
 
 ## VULN-F01–F05 (informe 2026-11-04, fuera del conteo 22+13)
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **29** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007 + FE-008 + FE-009 + FE-010 + FE-011) |
+| **Hechas** | **30** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007 + FE-008 + FE-009 + FE-010 + FE-011 + FE-012) |
 | **En curso** | **0** |
-| **Pendientes** | **1** |
+| **Pendientes** | **0** (quedan FE-006 y FE-013 con **Decisión mía** ya tomada: se aplican a continuación) |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
