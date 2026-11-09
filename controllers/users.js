@@ -49,8 +49,12 @@ const httpUser = {
             // Buscar usuario en SharePoint
             const usuario = await usersServices.getUserByEmail(email);
     
-            if (!usuario){
-                console.error('Usuario no encontrado');
+            // VULN-010: la cuenta debe existir, estar activa y no requerir
+            // activación, y tener hash. Si no, se responde con el mismo 401
+            // genérico sin revelar por qué. No se bloquea por ausencia del
+            // campo `activo` (registros viejos de SharePoint).
+            if (!usuario || usuario.activo === false || usuario.requiereActivacion === true || !usuario.passwordHash) {
+                console.error('Usuario no encontrado o no activo');
                 return res.status(401).json({
                     success: false,
                     msg: "Email o contraseña incorrectas"
