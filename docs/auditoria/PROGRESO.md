@@ -1,17 +1,17 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-013 (commit f8856e5; docs en este commit)
+- Última VULN hecha: VULN-014 (commits 8d6597b + 32c0ff0; docs en este commit)
 - En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: VULN-014 (carga directa a SharePoint sin validar tipo/tamaño real) — B3, Media; leer routes/proveedores.js + controllers/proveedores.js + SharePoint services antes de cambiar.
+- Siguiente paso: VULN-015 (cabeceras helmet) — B2, Baja; leer app.js antes de cambiar.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades f8856e5 / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 32c0ff0 / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes): Crouton Alpha
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-013`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-014`).
 - Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Estado de las pruebas vs línea base
-- Backend: 61/61 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6). Sin regresiones.
+- Backend: 72/72 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11: 7 tipo/tamaño + 4 disfrazados). Sin regresiones.
 - Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
@@ -25,7 +25,8 @@
 - VULN-011: lista blanca de 24 campos sacada de ViewProveedor.vue bodyFinalSharePoint; resto se ignora.
 - VULN-012: `escapeHtml` local (sin dependencia nueva) exportado desde services/emailService.js; aplicado a todo valor dinámico en los 8 correos (razón social, representante, NIT/DV, correo, teléfono, comentarioAprobacion, URLs y nombre corto de bienvenida, conteos del resumen). Sin cambio de rutas ni de formato de respuestas.
 - VULN-013 (confirmada por el usuario, 🔴 formato API): `utils/errorResponse.js` con genérico + `requestId` (`crypto.randomUUID`), log del detalle solo en servidor; sin campo `error` ni `error.response.data` en proveedores.js/users.js y manejador global en app.js; 400 cron seguro `Expresión cron no válida` conservado. Frontend no se rompe (solo lee `msg`); FE-012 queda para después del backend.
-- En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main.
+- VULN-014 + VULN-014b (alcance ampliado autorizado, 🔴): solo `multer`, máximo 10 docs (Persona Jurídica Colombia 7, exterior 5 + margen), solo `.pdf` 10 MB en `config/uploadLimits.js`; `utils/validacionArchivo.js` con `%PDF-` en 0, `%%EOF`, extensión única, `zlib` para streams y rechazo estricto de `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile`, `/RichMedia`, `/OpenAction`, `/AA`; `controllers/proveedores.js` valida buffers y manifiesto + post-descarga en completar; `sharePointServices.js` `conflictBehavior: fail`; `app.js` 400/413 de `multer`; sin dependencias nuevas. Frontend NO tocado.
+- En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
 - VULN-004 (antes de desplegar): verificar que JWT_SECRET exista en producción con 32+ caracteres y rotarlo; al cambiarlo se cierran todas las sesiones. Ver docs/requisitos-despliegue.md.
@@ -38,6 +39,8 @@
 - FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
 - FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada.
 - Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009.
+- FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
+- No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
 | Fecha | ID | Estado | Commit | Modelo | Nota |
@@ -56,3 +59,4 @@
 | 2026-11-09 | VULN-011 | Hecho | a8355ea | — | completarRegistro con lista blanca de 24 campos del formulario; campos extra se ignoran; tests/completar-lista-blanca.test.js (válido 200 + inyección ignorada) |
 | 2026-11-09 | VULN-012 | Hecho | 82e07e6 | — | escapeHtml local en services/emailService.js aplicado a todo valor dinámico en los 8 correos; tests/correos-escape.test.js (5 casos: función + revisión/rechazo/bienvenida/aprobaciones) |
 | 2026-11-09 | VULN-013 | Hecho | f8856e5 | — | errores genéricos + requestId (utils/errorResponse.js) en proveedores.js/users.js/app.js; sin campo error ni response.data; tests/errores-genericos.test.js (6 casos: completar/getProveedores/verificarToken/login/cron seguro e interno) |
+| 2026-11-09 | VULN-014 | Hecho | 8d6597b + 32c0ff0 | — | solo multer PDF 10MB (config/uploadLimits.js, multer estricto, %-PDF/%%EOF, fail en SharePoint, app 400/413) + rechazo estricto contenido activo con zlib (Completar post-descarga); tests/cargas-validacion.test.js (7) + tests/cargas-disfrazados.test.js (4); Frontend NO tocado |
