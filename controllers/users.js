@@ -1,6 +1,6 @@
 import usersServices from "../services/usersServices.js";
 import crypto from 'crypto';
-import { getJwtSecret } from "../config/jwt.js";
+import { getJwtSecret, JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
 import { responderError } from "../utils/errorResponse.js";
 import jwt from 'jsonwebtoken';
@@ -82,7 +82,7 @@ const httpUser = {
                     rol: usuario.rol
                 },
                 getJwtSecret(),
-                { expiresIn: '1h' }
+                { algorithm: JWT_ALGORITHM, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: '1h' }
             );
 
             console.log('Login exitoso');

@@ -96,7 +96,7 @@ function pdfGrande(bytes) {
 }
 
 function firmarToken() {
-  return jwtLib.sign({ _id: 'admin@example.test', email: 'admin@example.test', nombre: 'Admin', rol: 'admin' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  return jwtLib.sign({ _id: 'admin@example.test', email: 'admin@example.test', nombre: 'Admin', rol: 'admin' }, process.env.JWT_SECRET, { algorithm: 'HS256', issuer: 'modulo-proveedores', audience: 'modulo-proveedores-web', expiresIn: '1h' });
 }
 
 beforeAll(async () => {

@@ -14,6 +14,11 @@
 const MIN_JWT_SECRET_LENGTH = 32;
 const ENTORNO_PRUEBAS = 'test';
 
+// VULN-017: emisor y audiencia fijos para acotar el uso del token.
+export const JWT_ISSUER = normalizar(process.env.JWT_ISSUER) || 'modulo-proveedores';
+export const JWT_AUDIENCE = normalizar(process.env.JWT_AUDIENCE) || 'modulo-proveedores-web';
+export const JWT_ALGORITHM = 'HS256';
+
 function normalizar(valor) {
     if (valor === null || valor === undefined) return '';
     return String(valor).trim();

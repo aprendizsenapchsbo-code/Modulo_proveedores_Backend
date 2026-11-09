@@ -92,7 +92,7 @@ let app;
 let jwtLib;
 
 function firmarToken(email, rol) {
-  return jwtLib.sign({ _id: email, email, nombre: rol, rol }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  return jwtLib.sign({ _id: email, email, nombre: rol, rol }, process.env.JWT_SECRET, { algorithm: 'HS256', issuer: 'modulo-proveedores', audience: 'modulo-proveedores-web', expiresIn: '1h' });
 }
 
 const RUTA = '/api/proveedor/Proveedor%20Uno%20SAS/documentos/20250101-0-rut.pdf';
