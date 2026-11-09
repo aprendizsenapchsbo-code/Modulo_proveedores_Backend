@@ -41,7 +41,7 @@ vi.mock('../services/sharePointServices.js', () => ({
     }),
     getSupplierByUpdateToken: vi.fn(async () => null),
     updateSupplier: vi.fn(async () => {}),
-    downloadFile: vi.fn(async () => Buffer.from('')),
+    downloadFile: vi.fn(async () => Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')),
     createUploadSession: vi.fn(async () => 'http://127.0.0.1:9/upload'),
     ensureFolder: vi.fn(async () => {}),
     deleteSupplierBaseFolder: vi.fn(async () => {}),

@@ -3,7 +3,7 @@ import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEm
 import { buffer } from 'stream/consumers';
 import { obtenerExpresion, cambiarExpresion } from '../tareas/actualizacionMasiva.js';
 import { responderError } from '../utils/errorResponse.js';
-import { validarArchivoMulter, esNombrePdfValido } from '../utils/validacionArchivo.js';
+import { validarArchivoMulter, esNombrePdfValido, esBufferPdfReal, contieneContenidoActivo } from '../utils/validacionArchivo.js';
 import { MAX_FILES } from '../config/uploadLimits.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
@@ -723,6 +723,9 @@ const httpProveedor = {
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
                     }
+                    if (motivo === 'activo') {
+                        return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
+                    }
                     if (motivo) {
                         return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
                     }
@@ -778,6 +781,23 @@ const httpProveedor = {
                     });
                 }
             } */
+
+            // VULN-014: validar en SharePoint cada archivo del manifiesto antes
+            // de marcar el registro como válido (carga directa no ve bytes).
+            const razonParaDescarga = RazonSocial || preRegistro.RazonSocial;
+            for (const a of archivosSubidos) {
+                const descarga = await sharePointService.downloadFile(razonParaDescarga, a.nombre);
+                if (!descarga) {
+                    return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                }
+                const bufferDescargado = Buffer.isBuffer(descarga) ? descarga : Buffer.from(descarga);
+                if (!esBufferPdfReal(bufferDescargado)) {
+                    return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                }
+                if (contieneContenidoActivo(bufferDescargado)) {
+                    return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
+                }
+            }
 
             const uploadTimestamp = Date.now();
 
@@ -960,6 +980,9 @@ const httpProveedor = {
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
                     }
+                    if (motivo === 'activo') {
+                        return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
+                    }
                     if (motivo) {
                         return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
                     }
@@ -1106,6 +1129,9 @@ const httpProveedor = {
                     const motivo = validarArchivoMulter(file);
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo === 'activo') {
+                        return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
                     }
                     if (motivo) {
                         return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
