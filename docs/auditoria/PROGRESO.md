@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-003 (commits 8352609 front / 1f079f6 back; docs en este commit)
+- Última VULN hecha: FE-003 (commits 8352609 front / 1f079f6 back; docs en e34104e)
 - En curso: ninguna (sin cambios a medias)
 - Siguiente paso: FE-004 (descarga de lista completa desde /buscar y /resumen) — F2, Media.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 1f079f6 / fix/frontend-seguridad 8352609
+- Rama y último commit (backend / frontend): fix/vulnerabilidades (docs FE-003) / fix/frontend-seguridad 8352609
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
