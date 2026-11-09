@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-005 (decisión del usuario; sin código nuevo: mitigaciones cubiertas por VULN-009; MFA y revocación quedan pendientes)
+- Última VULN hecha: FE-007 (commit 1264965; docs en este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-007 (Baja) — no enviar el JWT a URLs de documento que no sean de la API.
+- Siguiente paso: FE-008 (Baja) — noopener/noreferrer en documentos.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 92/92 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2), FE-003 (3). Sin regresiones.
-- Frontend: 16/16 en verde (5 base + 3 de FE-001 + 2 de Dashboard + 3 de FE-002 + 1 de FE-003 + 2 de FE-004) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
+- Frontend: 19/19 en verde (5 base + 3 de FE-001 + 2 de Dashboard + 3 de FE-002 + 1 de FE-003 + 2 de FE-004 + 3 de FE-007) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -42,6 +42,7 @@
 - FE-002 (confirmada por el usuario, 🟢): `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar. El token sigue en memoria hasta recargar, pero ya no se guarda en localStorage.
 - FE-003 (confirmada por el usuario, 🔴 autorización): el rol ya no se persiste (`usuario.js` sin plugin y limpieza de `auth.store`); `/resumen` da totales a todos los usuarios internos (pedido del usuario: las tarjetas se necesitan) y la lista de pre-registros solo a admin, con caché que se arma por rol para no filtrarla; `Dashboard.vue` no pide el cron a no admin; `axios.js` avisa 403 sin cerrar sesión.
 - FE-004 (elegida por el usuario, 🟢): el reenvío de correos se muestra solo a admin y pide `/buscar` por páginas de 200 hasta agotar; la búsqueda del dashboard manda `limit=200` y avisa si hay más; se alineó la clave del resumen a `pendientesActualizacion`. No se agregó ruta nueva ni `esAdmin` a `/buscar` (decisión previa).
+- FE-007 (🟢): la URL del documento se arma en `utils/urlDocumento.js` con `apiClient.defaults.baseURL`, la razón social y el nombre; se ignora `documento.url`. Así el `x-token` no puede viajar a un host externo.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -92,3 +93,4 @@
 | 2026-11-09 | FE-003 | Hecho | 8352609 + 1f079f6 | — | Sin persistencia de usuario/rol; `/resumen` lista solo admin (caché por rol); cron no se pide a no admin; 403 avisado; tests frontend 2 suites + `tests/resumen-admin.test.js` (3) |
 | 2026-11-09 | FE-004 | Hecho | 15f6f8b + 376490c | — | Reenvío solo admin y paginado (200 por página); búsqueda con limit 200 + aviso; clave `pendientesActualizacion` alineada; `/buscar` sigue sin esAdmin por decisión; tests `__tests__/reenvio-paginado.spec.js` (2) + Dashboard (1) |
 | 2026-11-09 | FE-005 | Cubierta (decisión) | — | — | Solo mitigaciones esta ronda: rate limit y bloqueo temporal de VULN-009; Entra ID/MFA y revocación real de sesión quedan como fase futura (VULN-017) |
+| 2026-11-09 | FE-007 | Hecho | 1264965 | — | URL de documento construida con el origen de la API (`utils/urlDocumento.js`); se ignora `documento.url`; tests `__tests__/url-documento.spec.js` (3) |
