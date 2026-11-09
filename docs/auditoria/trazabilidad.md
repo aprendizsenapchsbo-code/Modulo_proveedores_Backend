@@ -13,7 +13,7 @@
 | VULN-005 | Credenciales reales en historial Git (`.env`) | Crítica | — | **Fuera del código** (rotar y purgar historial) | 🔵 TI/infra |
 | VULN-006 | Tokens invitación sin expiración, reutilizables, sobrescritura | Alta | B1 | **Hecho** (commit `d5739ed`: `getSupplierByToken` valida expiración 15 días + transición por `fechaRegistroInicial` si no hay fecha; `completarRegistro` rechaza sobrescribir otra razón social; sin invalidar al primer uso; tests `tests/invitaciones.test.js`) | FE-002 |
 | VULN-007 | Tokens y secretos impresos en logs | Alta | B2 | **Hecho** (commit `d74a411`: eliminados logs con `accessToken`, invitación, activación, `tokenRegistro/Actualizacion`, `skipToken` y `datos recibidos`; `morgan('combined')` → `:method :status` sin URL; tests `tests/logs-sensibles.test.js`) | FE-010 |
-| VULN-008 | Dependencias con vulnerabilidades (21 avisos) | Media | B3 | Pendiente | FE-006 (paralelo) |
+| VULN-008 | Dependencias con vulnerabilidades (21 avisos) | Media | B3 | **Hecho** (commit `81db116`: `npm audit fix` + `express@5.3.0`, `axios@1.21.1`, `multer@2.5.0`, `nodemailer@10.4.0`; `npm audit --audit-level=high` sin altas/críticas; quedan 2 moderadas solo dev vía `nodemon/minimatch`; tests `tests/auditoria-dependencias.test.js` 2 casos) | FE-006 (paralelo) |
 | VULN-009 | Sin rate limiting (fuerza bruta/DoS) | Media | B2 | **Hecho** (commit `47beaf6`: `express-rate-limit@8.7.3`; login/activar 10/15 min, global 300/min, búsqueda/token 30/min; tests `tests/limite-peticiones.test.js` con app aislada por test) | FE-005 — **Cubierta por la misma corrección** |
 | VULN-010 | Login no verifica cuenta activa | Media | B2 | **Hecho** (commit `4a876f7`: `login` rechaza con 401 genérico si `activo===false`, `requiereActivacion===true` o sin `passwordHash`; no bloquea por ausencia de `activo`; tests `tests/login-activa.test.js` 5 casos) | FE-005 |
 | VULN-011 | Mass assignment al completar registro | Media | B2 | **Hecho** (commit `a8355ea`: lista blanca de 24 campos del formulario en `completarRegistro`; tests `tests/completar-lista-blanca.test.js` válido 200 e inyección ignorada) | FE-009 |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **19** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022) |
+| **Hechas** | **20** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **10** |
+| **Pendientes** | **9** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
