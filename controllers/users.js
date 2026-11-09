@@ -1,5 +1,5 @@
 import usersServices from "../services/usersServices.js";
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { getJwtSecret, JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
 import { responderError } from "../utils/errorResponse.js";

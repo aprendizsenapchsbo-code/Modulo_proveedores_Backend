@@ -474,7 +474,7 @@ const httpProveedor = {
             console.log(`CC: ${ccEmail}`)
 
             // Generar el token unico
-            const crypto = await import('crypto');
+            const crypto = await import('node:crypto');
             const token = crypto.default.randomBytes(32).toString('hex');
             console.log('Token de invitación generado');
 
@@ -611,7 +611,7 @@ const httpProveedor = {
                         // Sobrescribe en la misma carpeta de la Razón Social existente
                         let tokenActualizacion = proveedor.tokenActualizacion;
                         if (!tokenActualizacion) {
-                            const crypto = await import('crypto');
+                            const crypto = await import('node:crypto');
                             tokenActualizacion = crypto.default.randomBytes(32).toString('hex');
                         }
 
@@ -1240,7 +1240,7 @@ const httpProveedor = {
 
             const anioObjetivo = new Date().getFullYear().toString(); // o el año siguiente
             // Generar token único
-            const crypto = await import('crypto');
+            const crypto = await import('node:crypto');
             const tokenActualizacion = crypto.default.randomBytes(32).toString('hex');
 
 

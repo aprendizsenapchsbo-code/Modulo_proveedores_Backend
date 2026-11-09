@@ -13,7 +13,7 @@ async function ejecutarActualizacionAnual() {
         }
 
         const anioActual = new Date().getFullYear().toString();
-        const crypto = await import('crypto');
+        const crypto = await import('node:crypto');
         let exitos = 0, fallos = 0;
 
         for (const proveedor of proveedores) {
