@@ -1,13 +1,13 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-002 (commit 4fd6979; docs en este commit)
+- Última VULN hecha: FE-003 (commits 8352609 front / 1f079f6 back; docs en este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-003 (guards/roles en localStorage) — F1, Media; es autenticación, se detendrá a pedir OK.
+- Siguiente paso: FE-004 (descarga de lista completa desde /buscar y /resumen) — F2, Media.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades ed7ebf5 / fix/frontend-seguridad 4fd6979
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 1f079f6 / fix/frontend-seguridad 8352609
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-002`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado FE-003`).
 - Frontend (fix/frontend-seguridad): solo `docs/` sin seguimiento (npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Resumen backend (al terminar)
@@ -16,8 +16,8 @@
 - Backend 89/89 en verde. Siguiente: frontend con el mismo flujo (FE-001 a FE-013).
 
 ## Estado de las pruebas vs línea base
-- Backend: 89/89 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2). Sin regresiones.
-- Frontend: 12/12 en verde (5 base + 3 de FE-001 + 1 de Dashboard + 3 de FE-002) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
+- Backend: 92/92 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2), FE-003 (3). Sin regresiones.
+- Frontend: 13/13 en verde (5 base + 3 de FE-001 + 1 de Dashboard + 3 de FE-002 + 1 de FE-003) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -40,6 +40,7 @@
 - FE-001 (elegida por el usuario, opción mínima): `pick: ['usuario']` en `usuario.js` y limpieza del token viejo de `auth.store` al arrancar; el token vive solo en memoria y al recargar hay que volver a entrar. No se aplicó la cookie HttpOnly (fases 1-2) para no tocar backend/CORS; queda como opción futura.
 - Dashboard.spec.js (excepción autorizada por el usuario a la regla de AGENTS.md): se arregló el hoisting de `ref()` dentro de `vi.hoisted` y faltaba `useQuasar` en el mock de Quasar. Línea base frontend pasa a 9/9.
 - FE-002 (confirmada por el usuario, 🟢): `persist: true` → `pick: ['razonSocialProveedor']` y limpieza del `tokenRegistro` viejo de `proveedor` al arrancar. El token sigue en memoria hasta recargar, pero ya no se guarda en localStorage.
+- FE-003 (confirmada por el usuario, 🔴 autorización): el rol ya no se persiste (`usuario.js` sin plugin y limpieza de `auth.store`); `/resumen` da totales a todos los usuarios internos (pedido del usuario: las tarjetas se necesitan) y la lista de pre-registros solo a admin, con caché que se arma por rol para no filtrarla; `Dashboard.vue` no pide el cron a no admin; `axios.js` avisa 403 sin cerrar sesión.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -56,6 +57,7 @@
 - FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
 - VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
 - FE-001: al recargar se pierde la sesión (el token queda solo en memoria). Si molesta en el uso real, retomar la cookie HttpOnly (fases 1-2), que toca backend (login/cookie/CORS) y hay que probar cookies de terceros en el sistema real.
+- FE-003: las tarjetas de resumen siguen visibles para todos los usuarios internos (pedido del usuario); solo la lista de pre-registros y la campana quedan para admin.
 - No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
@@ -85,3 +87,4 @@
 | 2026-11-09 | FE-001 | Hecho (parcial) | 067f191 | — | `pick: ['usuario']` + limpieza de `auth.store`; token solo en memoria (re-login al recargar); `__tests__/usuario-persist.spec.js` (3 casos) |
 | 2026-11-09 | — | Test | 8d80300 | — | `Dashboard.spec.js` arreglado (ref en vi.hoisted + useQuasar); línea base frontend 9/9 |
 | 2026-11-09 | FE-002 | Hecho | 4fd6979 | — | `pick: ['razonSocialProveedor']` + limpieza de `proveedor`; token en memoria pero no persistido; `__tests__/proveedor-persist.spec.js` (3 casos) |
+| 2026-11-09 | FE-003 | Hecho | 8352609 + 1f079f6 | — | Sin persistencia de usuario/rol; `/resumen` lista solo admin (caché por rol); cron no se pide a no admin; 403 avisado; tests frontend 2 suites + `tests/resumen-admin.test.js` (3) |
