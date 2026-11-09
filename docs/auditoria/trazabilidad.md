@@ -15,7 +15,7 @@
 | VULN-007 | Tokens y secretos impresos en logs | Alta | B2 | **Hecho** (commit `d74a411`: eliminados logs con `accessToken`, invitación, activación, `tokenRegistro/Actualizacion`, `skipToken` y `datos recibidos`; `morgan('combined')` → `:method :status` sin URL; tests `tests/logs-sensibles.test.js`) | FE-010 |
 | VULN-008 | Dependencias con vulnerabilidades (21 avisos) | Media | B3 | Pendiente | FE-006 (paralelo) |
 | VULN-009 | Sin rate limiting (fuerza bruta/DoS) | Media | B2 | **Hecho** (commit `47beaf6`: `express-rate-limit@8.7.3`; login/activar 10/15 min, global 300/min, búsqueda/token 30/min; tests `tests/limite-peticiones.test.js` con app aislada por test) | FE-005 — **Cubierta por la misma corrección** |
-| VULN-010 | Login no verifica cuenta activa | Media | B2 | Pendiente | FE-005 |
+| VULN-010 | Login no verifica cuenta activa | Media | B2 | **Hecho** (commit `4a876f7`: `login` rechaza con 401 genérico si `activo===false`, `requiereActivacion===true` o sin `passwordHash`; no bloquea por ausencia de `activo`; tests `tests/login-activa.test.js` 5 casos) | FE-005 |
 | VULN-011 | Mass assignment al completar registro | Media | B2 | Pendiente | FE-009 |
 | VULN-012 | Inyección HTML en correos | Media | B2 | Pendiente | — |
 | VULN-013 | Mensajes de error revelan detalles internos | Media | B2 | Pendiente | FE-012 — **Cubierta en coordinación** con FE-012 (mismo commit lógico en ambos repos) |
@@ -55,9 +55,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **9** (VULN-001, 002, 003, 004, 006, 007, 009, 019, 022) |
+| **Hechas** | **10** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 019, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **19** |
+| **Pendientes** | **18** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
