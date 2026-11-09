@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-009 (commit 82cf466; docs en este commit; FE-008 docs en 4457e3b)
+- Última VULN hecha: FE-010 (commit 3f3336a; docs en este commit; FE-009 docs en 1c10dfa)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-010 (Baja) — quitar tokens y datos personales de la consola del navegador.
+- Siguiente paso: FE-011 (Baja) — solo documento `docs/cabeceras-seguridad.md`; no activar cabeceras.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -45,6 +45,7 @@
 - FE-007 (🟢): la URL del documento se arma en `utils/urlDocumento.js` con `apiClient.defaults.baseURL`, la razón social y el nombre; se ignora `documento.url`. Así el `x-token` no puede viajar a un host externo.
 - FE-008 (🟢): documentos abiertos con `noopener,noreferrer` y el enlace de `ViewProveedor.vue` con `rel="noopener noreferrer"`.
 - FE-009 (🟢, solo UX): `utils/archivoPdf.js` exige un solo `.pdf` en `ViewProveedor.vue`; `ActivarCuenta.vue` sube el mínimo a 12 para coincidir con VULN-016. El control real sigue en el backend (VULN-014/011/016); no se añadieron validadores de NIT/correo en el servidor.
+- FE-010 (🟢): se quitaron los logs con token, usuario/rol, razón social, cuerpos y respuestas; los errores se registran solo con `error.message`.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -99,3 +100,4 @@
 | 2026-11-09 | FE-007 | Hecho | 1264965 | — | URL de documento construida con el origen de la API (`utils/urlDocumento.js`); se ignora `documento.url`; tests `__tests__/url-documento.spec.js` (3) |
 | 2026-11-09 | FE-008 | Hecho | 783507a | — | `window.open(..., 'noopener,noreferrer')` en Dashboard y `rel="noopener noreferrer"` en ViewProveedor; sin pruebas nuevas (solo atributos) |
 | 2026-11-09 | FE-009 | Hecho | 82cf466 | — | `utils/archivoPdf.js` (un solo .pdf) en ViewProveedor; ActivarCuenta mínimo 12; `__tests__/archivo-pdf.spec.js` (3); backend sigue siendo la autoridad |
+| 2026-11-09 | FE-010 | Hecho | 3f3336a | — | Fuera logs con token/PII/cuerpos; errores solo con `error.message`; sin pruebas nuevas (limpieza de logs) |
