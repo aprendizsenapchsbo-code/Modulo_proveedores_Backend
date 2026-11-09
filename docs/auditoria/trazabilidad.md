@@ -41,7 +41,7 @@
 | FE-005 | Sin Entra ID/MFA; logout solo cliente | Media | B2 + F2 | **Decisión mía** (D3: solo mitigaciones esta ronda — rate limit, bloqueo, revocación; Entra ID/MFA fase futura) | VULN-009/010/017 — **Cubierta por VULN-009** (no duplicar) |
 | FE-006 | Dependencias frontend con vulnerabilidades | Media | F2 | **Decisión mía** (D4: actualizar) | VULN-008 (paralelo) |
 | FE-007 | JWT enviado a URL de documento no validada | Baja | F3 | **Hecho** (commit `1264965`: `utils/urlDocumento.js` arma la URL con el origen de la API y el nombre del documento; `Dashboard.vue` ya no usa `documento.url` y no envía el JWT a hosts externos; tests `__tests__/url-documento.spec.js` 3) | VULN-002 |
-| FE-008 | Documentos en pestaña nueva sin `noopener` | Baja | F3 (commit separado antes de desplegar VULN-002) | Pendiente | VULN-F04 |
+| FE-008 | Documentos en pestaña nueva sin `noopener` | Baja | F3 (commit separado antes de desplegar VULN-002) | **Hecho** (commit `783507a`: `window.open(..., 'noopener,noreferrer')` en `Dashboard.vue` y `rel="noopener noreferrer"` en el enlace de `ViewProveedor.vue`) | VULN-F04 |
 | FE-009 | Validaciones solo en cliente | Baja | F3 / B3 | Pendiente | VULN-011/014/016 |
 | FE-010 | Tokens/PII impresos en consola | Baja | F4 | Pendiente | VULN-007 (paralelo) |
 | FE-011 | Sin CSP ni cabeceras propias | Baja | F4 (`docs/cabeceras-seguridad.md`, `.htaccess` en carpeta app) | Pendiente | VULN-015 + 🔵 LiteSpeed/WordPress |
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **25** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007) |
+| **Hechas** | **26** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007 + FE-008) |
 | **En curso** | **0** |
-| **Pendientes** | **5** |
+| **Pendientes** | **4** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |

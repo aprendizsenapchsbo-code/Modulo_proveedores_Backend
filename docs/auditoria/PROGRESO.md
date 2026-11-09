@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-007 (commit 1264965; docs en este commit)
+- Última VULN hecha: FE-008 (commit 783507a; docs en este commit; FE-007 docs en b84a877)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-008 (Baja) — noopener/noreferrer en documentos.
+- Siguiente paso: FE-009 (Baja) — validaciones de archivos, NIT, correo y contraseña también en el cliente.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -43,6 +43,7 @@
 - FE-003 (confirmada por el usuario, 🔴 autorización): el rol ya no se persiste (`usuario.js` sin plugin y limpieza de `auth.store`); `/resumen` da totales a todos los usuarios internos (pedido del usuario: las tarjetas se necesitan) y la lista de pre-registros solo a admin, con caché que se arma por rol para no filtrarla; `Dashboard.vue` no pide el cron a no admin; `axios.js` avisa 403 sin cerrar sesión.
 - FE-004 (elegida por el usuario, 🟢): el reenvío de correos se muestra solo a admin y pide `/buscar` por páginas de 200 hasta agotar; la búsqueda del dashboard manda `limit=200` y avisa si hay más; se alineó la clave del resumen a `pendientesActualizacion`. No se agregó ruta nueva ni `esAdmin` a `/buscar` (decisión previa).
 - FE-007 (🟢): la URL del documento se arma en `utils/urlDocumento.js` con `apiClient.defaults.baseURL`, la razón social y el nombre; se ignora `documento.url`. Así el `x-token` no puede viajar a un host externo.
+- FE-008 (🟢): documentos abiertos con `noopener,noreferrer` y el enlace de `ViewProveedor.vue` con `rel="noopener noreferrer"`.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -94,3 +95,4 @@
 | 2026-11-09 | FE-004 | Hecho | 15f6f8b + 376490c | — | Reenvío solo admin y paginado (200 por página); búsqueda con limit 200 + aviso; clave `pendientesActualizacion` alineada; `/buscar` sigue sin esAdmin por decisión; tests `__tests__/reenvio-paginado.spec.js` (2) + Dashboard (1) |
 | 2026-11-09 | FE-005 | Cubierta (decisión) | — | — | Solo mitigaciones esta ronda: rate limit y bloqueo temporal de VULN-009; Entra ID/MFA y revocación real de sesión quedan como fase futura (VULN-017) |
 | 2026-11-09 | FE-007 | Hecho | 1264965 | — | URL de documento construida con el origen de la API (`utils/urlDocumento.js`); se ignora `documento.url`; tests `__tests__/url-documento.spec.js` (3) |
+| 2026-11-09 | FE-008 | Hecho | 783507a | — | `window.open(..., 'noopener,noreferrer')` en Dashboard y `rel="noopener noreferrer"` en ViewProveedor; sin pruebas nuevas (solo atributos) |
