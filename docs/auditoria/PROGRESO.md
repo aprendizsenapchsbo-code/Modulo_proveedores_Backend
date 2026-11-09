@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-008 (commit 783507a; docs en este commit; FE-007 docs en b84a877)
+- Última VULN hecha: FE-009 (commit 82cf466; docs en este commit; FE-008 docs en 4457e3b)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: FE-009 (Baja) — validaciones de archivos, NIT, correo y contraseña también en el cliente.
+- Siguiente paso: FE-010 (Baja) — quitar tokens y datos personales de la consola del navegador.
 - Bloqueos: ninguno.
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 0462cf8 / fix/frontend-seguridad 15f6f8b
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
@@ -17,7 +17,7 @@
 
 ## Estado de las pruebas vs línea base
 - Backend: 92/92 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4), VULN-008 (2), FE-003 (3). Sin regresiones.
-- Frontend: 19/19 en verde (5 base + 3 de FE-001 + 2 de Dashboard + 3 de FE-002 + 1 de FE-003 + 2 de FE-004 + 3 de FE-007) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
+- Frontend: 22/22 en verde (5 base + 3 de FE-001 + 2 de Dashboard + 3 de FE-002 + 1 de FE-003 + 2 de FE-004 + 3 de FE-007 + 3 de FE-009) y sin suites rotas. `Dashboard.spec.js` se arregló con autorización explícita del usuario (commit 8d80300); ya no cuenta como línea base rota.
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
 - VULN-001: queda con validarJWT sin esAdmin por requerimiento de negocio (riesgo aceptado parcial). Sin limit el formato de /buscar no cambia; con limit máximo 200 y hasMore/nextSkipToken. No devolver tokens ni enlaces internos.
@@ -44,6 +44,7 @@
 - FE-004 (elegida por el usuario, 🟢): el reenvío de correos se muestra solo a admin y pide `/buscar` por páginas de 200 hasta agotar; la búsqueda del dashboard manda `limit=200` y avisa si hay más; se alineó la clave del resumen a `pendientesActualizacion`. No se agregó ruta nueva ni `esAdmin` a `/buscar` (decisión previa).
 - FE-007 (🟢): la URL del documento se arma en `utils/urlDocumento.js` con `apiClient.defaults.baseURL`, la razón social y el nombre; se ignora `documento.url`. Así el `x-token` no puede viajar a un host externo.
 - FE-008 (🟢): documentos abiertos con `noopener,noreferrer` y el enlace de `ViewProveedor.vue` con `rel="noopener noreferrer"`.
+- FE-009 (🟢, solo UX): `utils/archivoPdf.js` exige un solo `.pdf` en `ViewProveedor.vue`; `ActivarCuenta.vue` sube el mínimo a 12 para coincidir con VULN-016. El control real sigue en el backend (VULN-014/011/016); no se añadieron validadores de NIT/correo en el servidor.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -62,6 +63,7 @@
 - FE-001: al recargar se pierde la sesión (el token queda solo en memoria). Si molesta en el uso real, retomar la cookie HttpOnly (fases 1-2), que toca backend (login/cookie/CORS) y hay que probar cookies de terceros en el sistema real.
 - FE-003: las tarjetas de resumen siguen visibles para todos los usuarios internos (pedido del usuario); solo la lista de pre-registros y la campana quedan para admin.
 - FE-004: `/buscar` sigue accesible a cualquier usuario interno (sin `esAdmin`) por decisión de negocio; cada petición entrega como máximo 200 registros y ya sin tokens. Si se quiere cerrar del todo, evaluar `esAdmin` o un endpoint de solo lectura por rol en una fase futura.
+- FE-009: la validación de formato de NIT y correo en el backend sigue pendiente (hoy se apoya en el formulario); evaluar `express-validator`/Zod en una fase aparte.
 - No cubre esta validación: polyglot PDF/HTML, exploits de lector, JS ofuscado fuera de streams ni malware en PDF válido. Opciones AV: Defender for SharePoint, ClamAV propio o escaneo Azure/Cloud (infra pendiente de confirmar en el tenant).
 
 ## Registro
@@ -96,3 +98,4 @@
 | 2026-11-09 | FE-005 | Cubierta (decisión) | — | — | Solo mitigaciones esta ronda: rate limit y bloqueo temporal de VULN-009; Entra ID/MFA y revocación real de sesión quedan como fase futura (VULN-017) |
 | 2026-11-09 | FE-007 | Hecho | 1264965 | — | URL de documento construida con el origen de la API (`utils/urlDocumento.js`); se ignora `documento.url`; tests `__tests__/url-documento.spec.js` (3) |
 | 2026-11-09 | FE-008 | Hecho | 783507a | — | `window.open(..., 'noopener,noreferrer')` en Dashboard y `rel="noopener noreferrer"` en ViewProveedor; sin pruebas nuevas (solo atributos) |
+| 2026-11-09 | FE-009 | Hecho | 82cf466 | — | `utils/archivoPdf.js` (un solo .pdf) en ViewProveedor; ActivarCuenta mínimo 12; `__tests__/archivo-pdf.spec.js` (3); backend sigue siendo la autoridad |

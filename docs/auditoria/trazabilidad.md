@@ -42,7 +42,7 @@
 | FE-006 | Dependencias frontend con vulnerabilidades | Media | F2 | **Decisión mía** (D4: actualizar) | VULN-008 (paralelo) |
 | FE-007 | JWT enviado a URL de documento no validada | Baja | F3 | **Hecho** (commit `1264965`: `utils/urlDocumento.js` arma la URL con el origen de la API y el nombre del documento; `Dashboard.vue` ya no usa `documento.url` y no envía el JWT a hosts externos; tests `__tests__/url-documento.spec.js` 3) | VULN-002 |
 | FE-008 | Documentos en pestaña nueva sin `noopener` | Baja | F3 (commit separado antes de desplegar VULN-002) | **Hecho** (commit `783507a`: `window.open(..., 'noopener,noreferrer')` en `Dashboard.vue` y `rel="noopener noreferrer"` en el enlace de `ViewProveedor.vue`) | VULN-F04 |
-| FE-009 | Validaciones solo en cliente | Baja | F3 / B3 | Pendiente | VULN-011/014/016 |
+| FE-009 | Validaciones solo en cliente | Baja | F3 / B3 | **Hecho** (commit `82cf466`: `utils/archivoPdf.js` exige un solo `.pdf` y se usa en `ViewProveedor.vue`; `ActivarCuenta.vue` pasa a mínimo 12 y el medidor se alinea; el control real sigue en el backend: VULN-014/011/016; tests `__tests__/archivo-pdf.spec.js` 3) | VULN-011/014/016 |
 | FE-010 | Tokens/PII impresos en consola | Baja | F4 | Pendiente | VULN-007 (paralelo) |
 | FE-011 | Sin CSP ni cabeceras propias | Baja | F4 (`docs/cabeceras-seguridad.md`, `.htaccess` en carpeta app) | Pendiente | VULN-015 + 🔵 LiteSpeed/WordPress |
 | FE-012 | Errores inconsistentes / mensajes internos | Informativa | F4 / B2 | Pendiente | VULN-013 — **Cubierta en coordinación** |
@@ -50,15 +50,15 @@
 
 ## VULN-F01–F05 (informe 2026-11-04, fuera del conteo 22+13)
 
-No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: **todos Pendientes en B3** (con FE-009), salvo VULN-F04 que se cierra con VULN-002 + FE-008.
+No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: el control real de archivos está en VULN-014 (más VULN-011/016) y VULN-F04 se cierra con VULN-002 + FE-008. La parte de UX de FE-009 quedó hecha (PDF 10 MB, extensión única, contraseña 12).
 
 ## Conteo final (35 IDs)
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **26** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007 + FE-008) |
+| **Hechas** | **27** (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022 + FE-001 parcial + FE-002 + FE-003 + FE-004 + FE-007 + FE-008 + FE-009) |
 | **En curso** | **0** |
-| **Pendientes** | **4** |
+| **Pendientes** | **3** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **3** (FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
