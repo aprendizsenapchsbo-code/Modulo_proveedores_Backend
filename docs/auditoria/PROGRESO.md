@@ -1,17 +1,17 @@
 # Progreso de la corrección
-- Última VULN hecha: VULN-020 (cubierta por VULN-009 + VULN-014; docs en este commit)
+- Última VULN hecha: VULN-021 (commit 9d4904b; docs en este commit)
 - En curso: ninguna (sesión cerrada; sin cambios a medias)
-- Siguiente paso: VULN-021 (dependencias obsoletas o sin uso) — B3, Informativa; necesita instalar/actualizar dependencias (detenerse a pedir OK).
+- Siguiente paso: VULN-008 (dependencias con vulnerabilidades) — B3, Media; lote de dependencias al final, antes de cerrar backend.
 - Bloqueos: ninguno.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades ec2c5cb / fix/VULN-002-frontend-documentos 10fed86
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 9d4904b / fix/VULN-002-frontend-documentos 10fed86
 - Modelo usado (si lo sabes): Crouton Alpha
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-020`).
+- Backend (fix/vulnerabilidades): solo dos informes sin seguimiento — auditoria-seguridad-2026-11-03.md y auditoria-seguridad-2026-11-04.md. Sin cambios modificados pendientes (este PROGRESO y trazabilidad se commitean con `docs: estado VULN-021`).
 - Frontend (fix/VULN-002-frontend-documentos): carpeta docs/ sin seguimiento (contiene npm-audit-frontend-2026-11-04.json del Lote 0). Sin cambios modificados pendientes.
 
 ## Estado de las pruebas vs línea base
-- Backend: 83/83 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4). Sin regresiones.
+- Backend: 87/87 en verde. Línea base del Lote 0: 5. Añadidos: VULN-004 (6), VULN-019 (3), VULN-001 (5), VULN-006 (5), VULN-002 (5), VULN-003 (5), VULN-007 (6), VULN-009 (3), VULN-010 (5), VULN-011 (2), VULN-012 (5), VULN-013 (6), VULN-014 (11), VULN-015 (3), VULN-016 (4), VULN-017 (4), VULN-021 (4). Sin regresiones.
 - Frontend: 5/5 en verde con Dashboard.spec.js rota como línea base (no arreglar, no contar como fallo nuevo).
 
 ## Decisiones tomadas en esta sesión (adicionales a AGENTS.md)
@@ -30,6 +30,7 @@
 - VULN-016 (confirmada por el usuario, 🔴 autenticación): `activarCuenta` mínimo 12 y mensaje correcto; sin complejidad ni HIBP; login no valida longitud (cuentas ya creadas con 8 siguen entrando). `ActivarCuenta.vue` pasa a 12 en FE-009.
 - VULN-017 (mínimo confirmado, 🔴 autenticación): `config/jwt.js` con `HS256` + `modulo-proveedores`/`modulo-proveedores-web`; `login` y `validarJWT` firman/verifican con `alg/iss/aud`; tokens viejos se invalidan. Revocación/logout real pendiente (FE-001/FE-005).
 - VULN-020 (registrada como cubierta por el usuario): cubierta por VULN-009 + VULN-014; bajar a 2 MB/5 rompería negocio (hasta 7 docs). Riesgo residual aceptado.
+- VULN-021 (confirmada por el usuario, Informativa): fuera `crypto`/`mongoose`/`cloudinary`, `node:crypto` nativo y `nodemon@3.1.14`.
 - En todas: un commit fix + un commit docs por VULN, sin push ni merge, sin tocar main. VULN-014 lleva 2 commits fix por pedido del usuario.
 
 ## Pendientes del usuario (decisiones y cambios fuera del código)
@@ -69,3 +70,4 @@
 | 2026-11-09 | VULN-016 | Hecho | 5b78d0f | — | activarCuenta mínimo 12 y mensaje correcto; tests/activar-password.test.js (4: 8/11 rechazan, 12 acepta, no-texto rechaza); login sin validar longitud |
 | 2026-11-09 | VULN-017 | Hecho (parcial) | 6eac187 | — | JWT mínimo HS256 + iss/aud en login/validarJWT; tokens viejos inválidos; tests/jwt-claims.test.js (4: login con claims, válido 200, sin iss/aud 401, otro iss 401); revocación pendiente |
 | 2026-11-09 | VULN-020 | Cubierta | — | — | Cubierta por VULN-009 + VULN-014 (rate limit + 10 MB x 10); bajar a 2 MB/5 rompería negocio; riesgo residual aceptado por el usuario |
+| 2026-11-09 | VULN-021 | Hecho | 9d4904b | — | Fuera crypto/mongoose/cloudinary, node:crypto nativo, nodemon@3.1.14; tests/dependencias-limpias.test.js (4 casos) |

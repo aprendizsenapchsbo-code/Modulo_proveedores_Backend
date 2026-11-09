@@ -27,7 +27,7 @@
 | VULN-018 | Tokens de un solo uso expuestos en URLs | Baja | B3 | **Riesgo aceptado** (enlaces mágicos por diseño; se mitiga con expiración/estado, no se eliminan las URLs) | FE-002 |
 | VULN-019 | Cron legible por cualquier autenticado | Baja | B1 | **Hecho** (commit `0ef5999`: `routes/proveedores.js` con `validarJWT, esAdmin` en `GET /admin/cron-config`; tests en `tests/cron-config.test.js`: 401 sin token, 403 no admin, 200 admin) | Pieza del frontend que lo pide a todos (FE-003/FE-004) |
 | VULN-020 | Subida en memoria sin límite global (DoS) | Baja | B3 | **Hecha (cubierta por VULN-009 + VULN-014)** (rate limiting VULN-009 y límites 10 MB x 10 desde `config/uploadLimits.js` en VULN-014; bajar a 2 MB/5 rompería negocio; riesgo residual aceptado por el usuario) | FE-009 — **Cubierta por la misma corrección** |
-| VULN-021 | Dependencias obsoletas o sin uso | Informativa | B3 | Pendiente | FE-006 |
+| VULN-021 | Dependencias obsoletas o sin uso | Informativa | B3 | **Hecho** (commit `9d4904b`: fuera `crypto`/`mongoose`/`cloudinary`, `node:crypto` nativo, `nodemon@3.1.14`; tests `tests/dependencias-limpias.test.js` 4 casos) | FE-006 |
 | VULN-022 | Sin pruebas automatizadas en zonas críticas | Informativa | Lote 0 | **Hecho** (Backend: Vitest+Supertest; Frontend: Vitest existe — la suite rota de Dashboard es línea base, no fallo nuevo) | — |
 
 ## Frontend — FE-001 a FE-013
@@ -56,9 +56,9 @@ No los incluyo en el total de 35, pero quedan asignados para que no se pierdan: 
 
 | Estado | Cantidad |
 |---|---|
-| **Hechas** | **18** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 022) |
+| **Hechas** | **19** (VULN-001, 002, 003, 004, 006, 007, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022) |
 | **En curso** | **0** |
-| **Pendientes** | **11** |
+| **Pendientes** | **10** |
 | **Riesgo aceptado** | **1** (VULN-018) |
 | **Decisión mía** | **4** (FE-001, FE-005, FE-006, FE-013) |
 | **Fuera del código** | **1** (VULN-005) |
