@@ -1,9 +1,9 @@
 # Progreso de la corrección
-- Última VULN hecha: FE-006 parcial (commits `00c969b`, `e7028bc` front: audit fix + `--force` + `vue@3.5.45`; docs en este commit)
+- Última VULN hecha: FE-006 parcial/cerrada por decisión (commits `00c969b`, `e7028bc` front; docs en `368c5a9` y este commit)
 - En curso: ninguna (sin cambios a medias)
-- Siguiente paso: decidir si resolver los **5 moderados restantes** de FE-006 (cadena `@vue/test-utils` → `js-beautify`/`glob`/`editorconfig`/`minimatch`, solo dev). Puede requerir `--force` o actualizar `@vue/test-utils`. El backend ya está completo.
-- Bloqueos: ninguno. Cambios rompedores de dependencias requieren tu confirmación.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades c02a665 / fix/frontend-seguridad e7028bc
+- Siguiente paso: **frontend completo**. Pendientes reales: aplicar FE-011 en hosting (CSP, fuera del código), lote/revisión futura de los 5 moderados dev de FE-006 si se desea, y los pendientes del usuario ya listados abajo.
+- Bloqueos: ninguno.
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 368c5a9 / fix/frontend-seguridad e7028bc
 - Modelo usado (si lo sabes): DeepSeek V4.1 Flash Free
 
 ## Archivos sin commit (git status, al cierre)
@@ -61,7 +61,7 @@
 - D2: HttpOnly solo fases 1 y 2; fases 3 y 4 aparcadas hasta probar con sistema real.
 - FE-005: Entra ID/MFA como fase futura; solo mitigaciones (rate limit, bloqueo, revocación) en esta ronda.
 - FE-011: solo docs/cabeceras-seguridad.md (LiteSpeed + .htaccess + CSP Report-Only); no activar nada. El documento está en el commit 18e3987; falta que el hosting lo aplique y valide los reportes antes de pasar a bloqueo.
-- Dependencias: frontend y backend se actualizan en lote aparte al final; express-rate-limit ya se instaló por VULN-009 y helmet por VULN-015.
+- FE-006 (decidido dejar así): quedan 5 moderados solo de desarrollo (`@vue/test-utils` → `js-beautify`/`glob`/`editorconfig`/`minimatch`); sin altas/críticas en npm audit; 22/22 pruebas en verde. Revisar en un futuro si se actualiza `@vue/test-utils`.
 - FE-009 / VULN-F01–F05 (UX, NO tocado aún): misma regla solo PDF 10 MB antes de enviar — `accept="application/pdf"`, aviso de tamaño y extensión única; el control real queda en backend (VULN-014).
 - VULN-017: revocación/logout real de JWT pendiente (lista o versión por usuario + ruta logout + frontend); con FE-001/FE-005.
 - FE-001: al recargar se pierde la sesión (el token queda solo en memoria). Si molesta en el uso real, retomar la cookie HttpOnly (fases 1-2), que toca backend (login/cookie/CORS) y hay que probar cookies de terceros en el sistema real.
