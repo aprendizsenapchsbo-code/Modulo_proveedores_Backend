@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getJwtSecret, JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
 import { responderError } from "../utils/errorResponse.js";
+import { normalizarRol, ROLES, ROLES_VALIDOS } from "../middlewares/validar-jwt.js";
 import jwt from 'jsonwebtoken';
 import bcrypt from "bcrypt";
 
@@ -117,19 +118,19 @@ const httpUser = {
 
     createUser: async (req, res) => {
         try {
-            // Verificar que el usuario sea admin
-            if (req.usuario.rol !== 'admin') {
+            // Verificar que el usuario sea administrador
+            if (normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES) {
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
                 });
             }
 
-            const {nombre, email, rol = 'usuario'} = req.body;
+            const {nombre, email, rol = ROLES.USUARIO} = req.body;
 
-            // validar roles
-            const rolesPermitidos = ['usuario', 'admin'];
-            const rolFinal = rolesPermitidos.includes(rol) ? rol : 'usuario';
+            // validar roles (4 roles + compatibilidad legado admin)
+            const rolNormalizado = normalizarRol(rol);
+            const rolFinal = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.USUARIO;
 
             if (!nombre || !email) {
                 return res.status(400).json({
@@ -282,8 +283,8 @@ const httpUser = {
         try {
             console.log('Obteniendo lista de usuarios');
 
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin'){
+            // Verificar que el usuario sea administrador
+            if(normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -322,8 +323,9 @@ const httpUser = {
             // El ID puede ser el mismo email del usuario
             const { email } = req.params;
 
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin' && req.usuario.email !== email){
+            // Verificar que el usuario sea admin o el propio usuario
+            const esAdmin = normalizarRol(req.usuario.rol) === ROLES.ADMINISTRADORES;
+            if(!esAdmin && req.usuario.email !== email){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -333,10 +335,13 @@ const httpUser = {
             // VULN-003: un no admin no puede cambiar campos sensibles
             // (rol, activo, requiereActivacion, tokenActivacion, passwordHash).
             // Lista blanca mínima: solo puede cambiar su propio nombre.
-            const esAdmin = req.usuario.rol === 'admin';
-            const datosActualizar = esAdmin ? (req.body || {}) : {};
+            const datosActualizar = esAdmin ? { ...(req.body || {}) } : {};
             if (!esAdmin && req.body && typeof req.body.nombre === 'string') {
                 datosActualizar.nombre = req.body.nombre;
+            }
+            if (esAdmin && datosActualizar.rol !== undefined) {
+                const rolNormalizado = normalizarRol(datosActualizar.rol);
+                datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.USUARIO;
             }
 
             console.log('Actualizando usuario:');
@@ -380,8 +385,8 @@ const httpUser = {
     deleteUser: async (req, res) => {
         try {
             const { email } = req.params;
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin'){
+            // Verificar que el usuario sea administrador
+            if(normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'

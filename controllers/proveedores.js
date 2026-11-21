@@ -2,12 +2,25 @@ import sharePointService from '../services/sharePointServices.js';
 import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEmpresa, enviarCorreoAprobacion, enviarCorreoAprobacionActualizacion, enviarCorreoRechazar } from "../services/emailService.js";
 import { buffer } from 'stream/consumers';
 import { obtenerExpresion, cambiarExpresion } from '../tareas/actualizacionMasiva.js';
+import { ejecutarAlertasDebidaDiligencia } from '../tareas/alertaDebidaDiligencia.js';
 import { responderError } from '../utils/errorResponse.js';
 import { validarArchivoMulter, esNombrePdfValido, esBufferPdfReal, contieneContenidoActivo } from '../utils/validacionArchivo.js';
-import { MAX_FILES } from '../config/uploadLimits.js';
+import { MAX_FILES, MIN_FILE_SIZE_KB, MIN_FILE_SIZE_BYTES } from '../config/uploadLimits.js';
+import {
+    DEPARTAMENTOS_COLOMBIA,
+    TIPOS_DOCUMENTO_COLOMBIA,
+    TIPOS_DOCUMENTO_EXTERIOR,
+    TIPOS_CUENTA_BANCARIA,
+    esPaisColombia,
+    normalizarDepartamento
+} from '../utils/catalogos.js';
+import { normalizarRol, ROLES } from '../middlewares/validar-jwt.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
+const invalidarCacheResumen = () => {
+    cacheResumen = { data: null, timestamp: 0 };
+};
 
 // Función auxiliar para limpiar nombres de archivo para SharePoint
 const sanitizeFileName = (fileName) => {
@@ -71,6 +84,527 @@ function obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais) {
     return [];
 }
 
+// Etiquetas para los mensajes de validación que ve el proveedor.
+const ETIQUETAS_CAMPOS = {
+    Pais: 'País',
+    TipoContribuyente: 'Tipo de contribuyente',
+    TipoDocumentoProveedor: 'Tipo de identificación',
+    NIT: 'Número de identificación',
+    DV: 'Dígito de verificación',
+    RazonSocial: 'Razón social',
+    NombreComercial: 'Nombre comercial',
+    DireccionNotificacion: 'Dirección de notificación',
+    Departamento: 'Departamento',
+    Ciudad: 'Ciudad',
+    Telefono: 'Teléfono',
+    PersonaContactoContable: 'Persona de contacto contable',
+    CuentaContablePorPagar: 'Cuenta contable por pagar',
+    CuentaContablePorCobrar: 'Cuenta contable por cobrar',
+    CuentaContablePorAnticipos: 'Cuenta contable por anticipos',
+    ActividadEconomicaCIIU: 'Actividad económica (CIIU)',
+    Tesoreria_NumeroCuentaBancaria: 'Número de cuenta bancaria',
+    Tesoreria_TipoCuentaBancaria: 'Tipo de cuenta bancaria',
+    Tesoreria_NombreBanco: 'Nombre del banco',
+    Tesoreria_CodigoSwift: 'Código SWIFT',
+    Tesoreria_CodigoABA: 'Código ABA',
+    TipoEmpresa: 'Tipo de empresa',
+    BeneficiarioFinal: 'Beneficiario final',
+    RetencionRenta: 'Retención de renta',
+    TarifaRenta: 'Tarifa de retención de renta',
+    RetencionIVA: 'Retención de IVA',
+    TarifaIVA: 'Tarifa de retención de IVA',
+    RetencionICA: 'Retención de ICA',
+    TarifaICA: 'Tarifa de retención de ICA',
+    TieneAccionistas5: 'Accionistas o socios con participación >= 5%',
+    AccionistasSocios: 'Accionistas o socios'
+};
+
+const TIPOS_EMPRESA = ['Pública', 'Privada', 'Mixta'];
+
+const limpiarTexto = (valor) => String(valor ?? '').trim();
+
+function normalizarSiNo(valor) {
+    const v = limpiarTexto(valor).toLowerCase();
+    if (v === 'sí' || v === 'si' || v === 'true' || v === '1') return 'Sí';
+    if (v === 'no' || v === 'false' || v === '0') return 'No';
+    return null;
+}
+
+function normalizarTarifa(retencion, tarifa) {
+    if (retencion !== 'Sí') return null;
+    if (tarifa === '' || tarifa === null || tarifa === undefined) return null;
+    const n = Number(String(tarifa).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+}
+
+function normalizarTextoOpcional(valor) {
+    const v = limpiarTexto(valor);
+    return v || null;
+}
+
+function sumarUnAnioExacto(fechaBase = new Date()) {
+    const fecha = new Date(fechaBase);
+    const copia = new Date(fecha.getTime());
+    copia.setFullYear(copia.getFullYear() + 1);
+    return copia;
+}
+
+function calcularDiasParaVencimiento(proximaActualizacion, ahora = new Date()) {
+    if (!proximaActualizacion) return null;
+    const limite = new Date(proximaActualizacion);
+    if (Number.isNaN(limite.getTime())) return null;
+    const inicioHoy = new Date(ahora);
+    inicioHoy.setHours(0, 0, 0, 0);
+    const inicioLimite = new Date(limite);
+    inicioLimite.setHours(0, 0, 0, 0);
+    const msPorDia = 24 * 60 * 60 * 1000;
+    return Math.ceil((inicioLimite.getTime() - inicioHoy.getTime()) / msPorDia);
+}
+
+function calcularEstadoAlerta(diasParaVencimiento) {
+    if (diasParaVencimiento === null || diasParaVencimiento === undefined) return null;
+    return diasParaVencimiento <= 0 ? 'Vencido' : 'Vigente';
+}
+
+function calcularCicloDebidaDiligencia(fechaBase = new Date()) {
+    const fechaDebida = fechaBase instanceof Date ? fechaBase : new Date(fechaBase);
+    const proxima = sumarUnAnioExacto(fechaDebida);
+    const dias = calcularDiasParaVencimiento(proxima, fechaDebida);
+    return {
+        fecha_debida_diligencia: fechaDebida.toISOString(),
+        proxima_actualizacion: proxima.toISOString(),
+        dias_para_vencimiento: dias,
+        estado_alerta: calcularEstadoAlerta(dias),
+        preaviso_30_dias_enviado: false
+    };
+}
+
+function recalcularCamposVencimiento(proveedor = {}, ahora = new Date()) {
+    const proxima = proveedor.proxima_actualizacion || null;
+    const dias = calcularDiasParaVencimiento(proxima, ahora);
+    return {
+        ...proveedor,
+        dias_para_vencimiento: dias,
+        estado_alerta: calcularEstadoAlerta(dias)
+    };
+}
+
+function esSocioPersonaJuridica(socio = {}) {
+    const tipo = limpiarTexto(socio.TipoPersonaSocio || socio.tipoPersonaSocio || socio.TipoSocio || socio.tipoSocio).toLowerCase();
+    if (tipo.includes('jur')) return true;
+    if (tipo.includes('nat')) return false;
+    // Heurística de respaldo: si el campo combinado indica jurídica
+    const tipoId = limpiarTexto(socio.TipoNumeroIdentificacion || socio.tipoNumeroIdentificacion).toLowerCase();
+    return tipoId.includes('jur');
+}
+
+function normalizarBeneficiariosFinales(lista, { requerido = false } = {}) {
+    if (!Array.isArray(lista)) return requerido ? [] : [];
+    return lista.map((b) => ({
+        NombrePersonaNatural: limpiarTexto(b?.NombrePersonaNatural || b?.nombrePersonaNatural),
+        TipoNumeroIdentificacion: limpiarTexto(b?.TipoNumeroIdentificacion || b?.tipoNumeroIdentificacion),
+        EstructuraTitularidadControl: limpiarTexto(b?.EstructuraTitularidadControl || b?.estructuraTitularidadControl),
+        Participacion: b?.Participacion === '' || b?.Participacion === null || b?.Participacion === undefined
+            ? null
+            : Number(String(b.Participacion).replace(',', '.')),
+        Direccion: limpiarTexto(b?.Direccion || b?.direccion),
+        CiudadPais: limpiarTexto(b?.CiudadPais || b?.ciudadPais)
+    }));
+}
+
+function normalizarAccionistasSocios(datos = {}, esPJ = false) {
+    if (!esPJ) {
+        return { TieneAccionistas5: null, AccionistasSocios: [] };
+    }
+    const tiene = normalizarSiNo(datos.TieneAccionistas5);
+    if (tiene !== 'Sí') {
+        return { TieneAccionistas5: tiene, AccionistasSocios: [] };
+    }
+    const lista = Array.isArray(datos.AccionistasSocios) ? datos.AccionistasSocios : [];
+    const socios = lista.map((s) => {
+        const socio = {
+            RazonSocialNombre: limpiarTexto(s?.RazonSocialNombre || s?.razonSocialNombre || s?.Nombre || s?.nombre),
+            TipoPersonaSocio: limpiarTexto(s?.TipoPersonaSocio || s?.tipoPersonaSocio),
+            TipoNumeroIdentificacion: limpiarTexto(s?.TipoNumeroIdentificacion || s?.tipoNumeroIdentificacion),
+            FechaExpedicion: limpiarTexto(s?.FechaExpedicion || s?.fechaExpedicion),
+            Participacion: s?.Participacion === '' || s?.Participacion === null || s?.Participacion === undefined
+                ? null
+                : Number(String(s.Participacion).replace(',', '.')),
+            Direccion: limpiarTexto(s?.Direccion || s?.direccion),
+            Ciudad: limpiarTexto(s?.Ciudad || s?.ciudad),
+        };
+        const requiereBeneficiarios = esSocioPersonaJuridica({ ...s, ...socio });
+        socio.BeneficiariosFinales = requiereBeneficiarios
+            ? normalizarBeneficiariosFinales(s?.BeneficiariosFinales || s?.beneficiariosFinales, { requerido: true })
+            : [];
+        return socio;
+    });
+    return { TieneAccionistas5: tiene, AccionistasSocios: socios };
+}
+
+function asignarCuentasContablesPorPais(pais) {
+    const esColombia = esPaisColombia(pais) || String(pais || '').trim().toLowerCase() === 'colombia';
+
+    if (esColombia) {
+        return {
+            CuentaContablePorPagar: '2003-01-001',
+            CuentaContablePorCobrar: '1002-01-001',
+            CuentaContablePorAnticipos: '1006-02-001'
+        };
+    }
+
+    // Exterior: cualquier país distinto de Colombia
+    return {
+        CuentaContablePorPagar: '2003-02-001',
+        CuentaContablePorCobrar: '1002-02-001',
+        CuentaContablePorAnticipos: '1006-02-003'
+    };
+}
+
+function normalizarDatosProveedor(datos = {}) {
+    const esColombia = esPaisColombia(datos.Pais);
+    const tipoDocumento = limpiarTexto(datos.TipoDocumentoProveedor);
+    const requiereDV = esColombia && tipoDocumento === 'NIT';
+    const swift = limpiarTexto(datos.Tesoreria_CodigoSwift).toUpperCase();
+    const aba = limpiarTexto(datos.Tesoreria_CodigoABA);
+    const tipoContribuyente = limpiarTexto(datos.TipoContribuyente);
+    const esPJ = tipoContribuyente === 'Persona Jurídica';
+    const razonSocial = limpiarTexto(datos.RazonSocial);
+
+    const retencionRenta = normalizarSiNo(datos.RetencionRenta);
+    const retencionIVA = normalizarSiNo(datos.RetencionIVA);
+    const retencionICA = normalizarSiNo(datos.RetencionICA);
+    const { TieneAccionistas5, AccionistasSocios } = normalizarAccionistasSocios(datos, esPJ);
+
+    const base = {
+        Pais: limpiarTexto(datos.Pais),
+        TipoContribuyente: tipoContribuyente,
+        TipoDocumentoProveedor: tipoDocumento,
+        NIT: limpiarTexto(datos.NIT),
+        DV: requiereDV ? limpiarTexto(datos.DV) : null,
+        RazonSocial: razonSocial,
+        NombreComercial: limpiarTexto(datos.NombreComercial),
+        DireccionNotificacion: limpiarTexto(datos.DireccionNotificacion),
+        Departamento: esColombia ? normalizarDepartamento(datos.Departamento) : null,
+        Ciudad: limpiarTexto(datos.Ciudad),
+        Telefono: limpiarTexto(datos.Telefono),
+        PersonaContactoContable: limpiarTexto(datos.PersonaContactoContable),
+        CuentaContablePorPagar: limpiarTexto(datos.CuentaContablePorPagar),
+        CuentaContablePorCobrar: limpiarTexto(datos.CuentaContablePorCobrar),
+        CuentaContablePorAnticipos: limpiarTexto(datos.CuentaContablePorAnticipos),
+        ActividadEconomicaCIIU: limpiarTexto(datos.ActividadEconomicaCIIU),
+        Tesoreria_NumeroCuentaBancaria: limpiarTexto(datos.Tesoreria_NumeroCuentaBancaria),
+        Tesoreria_TipoCuentaBancaria: esColombia
+            ? limpiarTexto(datos.Tesoreria_TipoCuentaBancaria)
+            : null,
+        Tesoreria_NombreBanco: limpiarTexto(datos.Tesoreria_NombreBanco),
+        Tesoreria_CodigoSwift: esColombia ? null : (swift || null),
+        Tesoreria_CodigoABA: esColombia ? null : (aba || null),
+
+        // Req. 2
+        TipoEmpresa: esPJ ? limpiarTexto(datos.TipoEmpresa) : null,
+        BeneficiarioFinal: esPJ
+            ? limpiarTexto(datos.BeneficiarioFinal)
+            : (limpiarTexto(datos.BeneficiarioFinal) || razonSocial || null),
+        RetencionRenta: retencionRenta,
+        TarifaRenta: normalizarTarifa(retencionRenta, datos.TarifaRenta),
+        RetencionIVA: retencionIVA,
+        TarifaIVA: normalizarTarifa(retencionIVA, datos.TarifaIVA),
+        RetencionICA: retencionICA,
+        TarifaICA: normalizarTarifa(retencionICA, datos.TarifaICA),
+
+        // Req. 3
+        TieneAccionistas5,
+        AccionistasSocios
+    };
+
+    // Req. 4 (preservar si existen; cálculo/actualización se hace en flujos específicos)
+    if (datos.fecha_registro !== undefined) base.fecha_registro = normalizarTextoOpcional(datos.fecha_registro) || datos.fecha_registro;
+    if (datos.fecha_debida_diligencia !== undefined) base.fecha_debida_diligencia = normalizarTextoOpcional(datos.fecha_debida_diligencia) || datos.fecha_debida_diligencia;
+    if (datos.proxima_actualizacion !== undefined) base.proxima_actualizacion = normalizarTextoOpcional(datos.proxima_actualizacion) || datos.proxima_actualizacion;
+    if (datos.dias_para_vencimiento !== undefined) base.dias_para_vencimiento = datos.dias_para_vencimiento;
+    if (datos.estado_alerta !== undefined) base.estado_alerta = normalizarTextoOpcional(datos.estado_alerta);
+    if (datos.preaviso_30_dias_enviado !== undefined) base.preaviso_30_dias_enviado = datos.preaviso_30_dias_enviado === true || datos.preaviso_30_dias_enviado === 'true';
+
+    return base;
+}
+
+// La copia del titular se arma en el servidor; el cliente no la envía.
+function derivarTesoreria(datos) {
+    const esColombia = esPaisColombia(datos.Pais);
+    const requiereDV = esColombia && datos.TipoDocumentoProveedor === 'NIT';
+
+    return {
+        Tesoreria_TipoIdentificacion: datos.TipoDocumentoProveedor,
+        Tesoreria_NumeroIdentificacion: datos.NIT,
+        Tesoreria_DigitoVerificacion: requiereDV ? (datos.DV || null) : null,
+        Tesoreria_NombreRazonSocial: datos.RazonSocial,
+        Tesoreria_Direccion: datos.DireccionNotificacion,
+        Tesoreria_Pais: datos.Pais,
+        Tesoreria_Ciudad: datos.Ciudad
+    };
+}
+
+function validarDatosProveedor(datos, opciones = {}) {
+    const esColombia = esPaisColombia(datos.Pais);
+    const requiereDV = esColombia && datos.TipoDocumentoProveedor === 'NIT';
+    const esPJ = datos.TipoContribuyente === 'Persona Jurídica';
+    const faltantes = [];
+
+    const exigir = (campo) => {
+        if (!String(datos[campo] ?? '').trim()) {
+            faltantes.push(ETIQUETAS_CAMPOS[campo] || campo);
+        }
+    };
+
+    [
+        'Pais', 'TipoContribuyente', 'TipoDocumentoProveedor', 'NIT',
+        'RazonSocial', 'NombreComercial', 'DireccionNotificacion', 'Ciudad',
+        'Telefono', 'PersonaContactoContable',
+        'ActividadEconomicaCIIU', 'Tesoreria_NumeroCuentaBancaria',
+        'Tesoreria_NombreBanco'
+    ].forEach(exigir);
+
+    if (esColombia) {
+        ['Departamento', 'Tesoreria_TipoCuentaBancaria'].forEach(exigir);
+        if (datos.TipoDocumentoProveedor === 'NIT') {
+            exigir('DV');
+        }
+    } else {
+        exigir('Tesoreria_CodigoSwift');
+    }
+
+    // Req. 2
+    if (esPJ) exigir('TipoEmpresa');
+    ['RetencionRenta', 'RetencionIVA', 'RetencionICA'].forEach(exigir);
+
+    // Req. 3
+    if (esPJ) exigir('TieneAccionistas5');
+
+    if (faltantes.length > 0) {
+        return {
+            ok: false,
+            msg: `Faltan datos obligatorios: ${faltantes.join(', ')}`
+        };
+    }
+
+    if (!['Persona Natural', 'Persona Jurídica'].includes(datos.TipoContribuyente)) {
+        return { ok: false, msg: 'El tipo de contribuyente no es válido' };
+    }
+
+    const tiposDocumento = esColombia
+        ? TIPOS_DOCUMENTO_COLOMBIA
+        : TIPOS_DOCUMENTO_EXTERIOR;
+
+    if (!tiposDocumento.includes(datos.TipoDocumentoProveedor)) {
+        return { ok: false, msg: 'El tipo de identificación no es válido para el país' };
+    }
+
+    if (esColombia && !DEPARTAMENTOS_COLOMBIA.includes(datos.Departamento)) {
+        return { ok: false, msg: 'El departamento no es válido' };
+    }
+
+    if (datos.NIT.length > 40) {
+        return { ok: false, msg: 'El número de identificación es demasiado largo' };
+    }
+
+    if (esColombia) {
+        const tipoDocumento = datos.TipoDocumentoProveedor;
+        if (['NIT', 'Cédula de Ciudadanía', 'Cédula de Extranjería'].includes(tipoDocumento)) {
+            if (!/^\d{1,10}$/.test(datos.NIT)) {
+                return { ok: false, msg: 'El número de identificación debe tener solo dígitos (máximo 10)' };
+            }
+        } else if (!/^[A-Za-z0-9]{1,40}$/.test(datos.NIT)) {
+            return { ok: false, msg: 'El número de identificación debe ser alfanumérico (máximo 40 caracteres)' };
+        }
+    }
+
+    if (requiereDV && !/^[0-9]$/.test(datos.DV)) {
+        return { ok: false, msg: 'El dígito de verificación debe ser un número de 0 a 9' };
+    }
+
+    if (datos.RazonSocial.length > 200) {
+        return { ok: false, msg: 'La razón social es demasiado larga' };
+    }
+
+    if (datos.NombreComercial.length > 150) {
+        return { ok: false, msg: 'El nombre comercial es demasiado largo' };
+    }
+
+    if (datos.DireccionNotificacion.length > 250) {
+        return { ok: false, msg: 'La dirección es demasiado larga' };
+    }
+
+    if (datos.Ciudad.length > 120) {
+        return { ok: false, msg: 'La ciudad es demasiado larga' };
+    }
+
+    if (datos.Telefono.length > 40) {
+        return { ok: false, msg: 'El teléfono es demasiado largo' };
+    }
+
+    if (datos.PersonaContactoContable.length > 120) {
+        return { ok: false, msg: 'La persona de contacto contable es demasiado larga' };
+    }
+
+    if (!/^\d{4}$/.test(datos.ActividadEconomicaCIIU)) {
+        return { ok: false, msg: 'La actividad económica (CIIU) debe tener 4 dígitos' };
+    }
+
+    // Req. 1: cuentas contables asignadas automáticamente (formato con guiones)
+    const formatoCuenta = /^\d{4}-\d{2}-\d{3}$/;
+    for (const campo of ['CuentaContablePorPagar', 'CuentaContablePorCobrar', 'CuentaContablePorAnticipos']) {
+        const valor = String(datos[campo] ?? '').trim();
+        if (!formatoCuenta.test(valor)) {
+            // Compatibilidad con registros antiguos en edición admin: aceptar dígitos si ya venían así
+            const esLegacyValido = opciones.permitirCuentasManualesAdmin && /^\d{4,20}$/.test(valor);
+            if (!esLegacyValido) {
+                return { ok: false, msg: `La ${ETIQUETAS_CAMPOS[campo].toLowerCase()} no tiene un formato válido` };
+            }
+        }
+    }
+
+    if (esColombia) {
+        if (!/^\d{6,24}$/.test(datos.Tesoreria_NumeroCuentaBancaria)) {
+            return { ok: false, msg: 'La cuenta bancaria debe tener solo dígitos (entre 6 y 24)' };
+        }
+    } else if (!/^[A-Za-z0-9]{6,34}$/.test(datos.Tesoreria_NumeroCuentaBancaria)) {
+        return { ok: false, msg: 'La cuenta bancaria debe tener entre 6 y 34 letras o números' };
+    }
+
+    if (!TIPOS_CUENTA_BANCARIA.includes(datos.Tesoreria_TipoCuentaBancaria) && esColombia) {
+        return { ok: false, msg: 'El tipo de cuenta bancaria no es válido' };
+    }
+
+    if (datos.Tesoreria_NombreBanco.length > 120) {
+        return { ok: false, msg: 'El nombre del banco es demasiado largo' };
+    }
+
+    if (!esColombia && !/^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(datos.Tesoreria_CodigoSwift)) {
+        return { ok: false, msg: 'El código SWIFT debe tener 8 u 11 caracteres alfanuméricos' };
+    }
+
+    if (!esColombia && datos.Tesoreria_CodigoABA && !/^\d{9}$/.test(datos.Tesoreria_CodigoABA)) {
+        return { ok: false, msg: 'El código ABA debe tener 9 dígitos' };
+    }
+
+    // Req. 2
+    if (esPJ && !TIPOS_EMPRESA.includes(datos.TipoEmpresa)) {
+        return { ok: false, msg: 'El tipo de empresa no es válido' };
+    }
+
+    const validarRetencion = (campoSiNo, campoTarifa, etiqueta) => {
+        const v = datos[campoSiNo];
+        if (v !== 'Sí' && v !== 'No') {
+            return `El campo ${etiqueta} debe ser Sí o No`;
+        }
+        if (v === 'Sí') {
+            const t = datos[campoTarifa];
+            if (t === null || t === undefined || !Number.isFinite(Number(t))) {
+                return `La tarifa de ${etiqueta.toLowerCase()} es obligatoria cuando la retención es Sí`;
+            }
+            const n = Number(t);
+            if (n < 0 || n > 100) {
+                return `La tarifa de ${etiqueta.toLowerCase()} debe estar entre 0 y 100`;
+            }
+        }
+        return null;
+    };
+    for (const [c, t, e] of [
+        ['RetencionRenta', 'TarifaRenta', 'retención de renta'],
+        ['RetencionIVA', 'TarifaIVA', 'retención de IVA'],
+        ['RetencionICA', 'TarifaICA', 'retención de ICA'],
+    ]) {
+        const err = validarRetencion(c, t, e);
+        if (err) return { ok: false, msg: err };
+    }
+
+    // Req. 3
+    if (esPJ) {
+        if (datos.TieneAccionistas5 !== 'Sí' && datos.TieneAccionistas5 !== 'No') {
+            return { ok: false, msg: 'Debe indicar si tiene accionistas o socios con participación >= 5%' };
+        }
+        const socios = Array.isArray(datos.AccionistasSocios) ? datos.AccionistasSocios : [];
+        if (datos.TieneAccionistas5 === 'No' && socios.length > 0) {
+            return { ok: false, msg: 'No debe registrar accionistas cuando indicó que no tiene socios con participación >= 5%' };
+        }
+        if (datos.TieneAccionistas5 === 'Sí') {
+            if (socios.length < 1) {
+                return { ok: false, msg: 'Debe registrar al menos un accionista o socio' };
+            }
+            let suma = 0;
+            for (let i = 0; i < socios.length; i++) {
+                const s = socios[i];
+                const idx = i + 1;
+                if (!limpiarTexto(s.RazonSocialNombre)) return { ok: false, msg: `El socio ${idx} debe tener razón social o nombre` };
+                if (!limpiarTexto(s.TipoNumeroIdentificacion)) return { ok: false, msg: `El socio ${idx} debe tener tipo y número de identificación` };
+                if (!limpiarTexto(s.FechaExpedicion)) return { ok: false, msg: `El socio ${idx} debe tener fecha de expedición` };
+                if (!limpiarTexto(s.Direccion)) return { ok: false, msg: `El socio ${idx} debe tener dirección` };
+                if (!limpiarTexto(s.Ciudad)) return { ok: false, msg: `El socio ${idx} debe tener ciudad` };
+                const p = Number(s.Participacion);
+                if (!Number.isFinite(p) || p < 5) {
+                    return { ok: false, msg: `La participación del socio ${idx} debe ser mayor o igual a 5%` };
+                }
+                suma += p;
+
+                if (esSocioPersonaJuridica(s)) {
+                    const bfs = Array.isArray(s.BeneficiariosFinales) ? s.BeneficiariosFinales : [];
+                    if (bfs.length < 1) {
+                        return { ok: false, msg: `Debe registrar al menos un beneficiario final para el socio ${idx} (persona jurídica)` };
+                    }
+                    for (let j = 0; j < bfs.length; j++) {
+                        const b = bfs[j];
+                        const jdx = j + 1;
+                        if (!limpiarTexto(b.NombrePersonaNatural)) return { ok: false, msg: `El beneficiario final ${jdx} del socio ${idx} debe tener nombre` };
+                        if (!limpiarTexto(b.TipoNumeroIdentificacion)) return { ok: false, msg: `El beneficiario final ${jdx} del socio ${idx} debe tener tipo y número de identificación` };
+                        if (!limpiarTexto(b.EstructuraTitularidadControl)) return { ok: false, msg: `El beneficiario final ${jdx} del socio ${idx} debe tener estructura de titularidad y control` };
+                        if (!limpiarTexto(b.Direccion)) return { ok: false, msg: `El beneficiario final ${jdx} del socio ${idx} debe tener dirección` };
+                        if (!limpiarTexto(b.CiudadPais)) return { ok: false, msg: `El beneficiario final ${jdx} del socio ${idx} debe tener ciudad/país` };
+                        const bp = Number(b.Participacion);
+                        if (!Number.isFinite(bp) || bp < 0 || bp > 100) {
+                            return { ok: false, msg: `La participación del beneficiario final ${jdx} del socio ${idx} debe estar entre 0 y 100` };
+                        }
+                    }
+                }
+            }
+            if (suma > 100) {
+                return { ok: false, msg: 'La suma de las participaciones de los socios no puede superar el 100%' };
+            }
+        }
+    } else {
+        // Persona Natural: no debe traer datos de socios/beneficiarios
+        if (Array.isArray(datos.AccionistasSocios) && datos.AccionistasSocios.length > 0) {
+            return { ok: false, msg: 'Los accionistas o socios solo aplican para persona jurídica' };
+        }
+    }
+
+    return { ok: true };
+}
+
+function prepararDatosProveedor(datos = {}, opciones = { permitirCuentasManualesAdmin: false }) {
+    const normalizado = normalizarDatosProveedor(datos);
+    const cuentasAuto = asignarCuentasContablesPorPais(normalizado.Pais);
+
+    const forzarAuto = !opciones.permitirCuentasManualesAdmin;
+    const datosPreparados = {
+        ...normalizado,
+        CuentaContablePorPagar: forzarAuto ? cuentasAuto.CuentaContablePorPagar : (normalizado.CuentaContablePorPagar || cuentasAuto.CuentaContablePorPagar),
+        CuentaContablePorCobrar: forzarAuto ? cuentasAuto.CuentaContablePorCobrar : (normalizado.CuentaContablePorCobrar || cuentasAuto.CuentaContablePorCobrar),
+        CuentaContablePorAnticipos: forzarAuto ? cuentasAuto.CuentaContablePorAnticipos : (normalizado.CuentaContablePorAnticipos || cuentasAuto.CuentaContablePorAnticipos),
+    };
+
+    const validacion = validarDatosProveedor(datosPreparados, opciones);
+    if (!validacion.ok) return validacion;
+
+    return {
+        ok: true,
+        datos: {
+            ...datosPreparados,
+            ...derivarTesoreria(datosPreparados)
+        }
+    };
+}
+
 const httpProveedor = {
     /* Funciones para la actualización masiva de proveedores con node-cron */
     obtenerConfiguracionCron: async (req, res) => {
@@ -85,7 +619,7 @@ const httpProveedor = {
 
     actualizarConfiguracionCron: async (req, res) => {
         try {
-            if (req.usuario.rol !== 'admin') {
+            if (normalizarRol(req.usuario?.rol) !== ROLES.ADMINISTRADORES) {
                 return res.status(403).json({ success: false, msg: 'No autorizado' });
             }
 
@@ -200,7 +734,8 @@ const httpProveedor = {
     getResumen: async (req, res) => {
         try {
             const ahora = Date.now();
-            const esAdminUsuario = req.usuario?.rol === 'admin';
+            const rolUsuario = normalizarRol(req.usuario?.rol);
+            const esAdminUsuario = rolUsuario === ROLES.ADMINISTRADORES || rolUsuario === ROLES.OFICIAL_CUMPLIMIENTO;
 
             let datos = cacheResumen.data;
             if (!datos || (ahora - cacheResumen.timestamp) >= CACHE_TTL) {
@@ -238,6 +773,66 @@ const httpProveedor = {
                 success: false,
                 msg: 'Error al obtener las notificaciones'
             });
+        }
+    },
+
+    getSeguimientoProveedores: async (req, res) => {
+        try {
+            const todos = await sharePointService.searchSuppliers({});
+            const ahora = new Date();
+
+            const data = (todos || [])
+                .filter((p) => p && (p.RazonSocial || p.NIT || p.NumeroIdentificacion))
+                .map((p) => {
+                    const proxima = p.proxima_actualizacion || null;
+                    const dias = proxima ? calcularDiasParaVencimiento(proxima, ahora) : null;
+                    const estado = proxima ? calcularEstadoAlerta(dias) : (p.estado_alerta ?? null);
+
+                    const identificacion = [p.TipoDocumentoProveedor || null, p.NIT || p.NumeroIdentificacion || null]
+                        .filter(Boolean)
+                        .join(' ');
+                    const direccion = p.DireccionNotificacion || p.Tesoreria_Direccion || p.Direccion || null;
+                    const representante = p.NombreRepresentante || p.Tesoreria_NombreRazonSocial || null;
+                    const personaContacto = p.PersonaContactoContable || p.NombresApellidosResponsable || p.CorreoElectronico || null;
+
+                    return {
+                        RazonSocial: p.RazonSocial || null,
+                        Identificacion: identificacion || null,
+                        DireccionDomicilio: direccion,
+                        BeneficiarioFinal: p.BeneficiarioFinal || null,
+                        RepresentanteLegal: representante,
+                        PersonaContacto: personaContacto,
+                        FechaRegistro: p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial || null,
+                        FechaDebidaDiligencia: p.fecha_debida_diligencia || p.fechaAprobacion || null,
+                        ProximaActualizacion: proxima,
+                        DiasParaVencimiento: dias,
+                        EstadoAlerta: estado
+                    };
+                });
+
+            return res.status(200).json({ success: true, data });
+        } catch (error) {
+            return responderError(res, error, { msg: 'Error al obtener el seguimiento de proveedores' });
+        }
+    },
+
+    probarAlertaDebidaDiligencia: async (req, res) => {
+        try {
+            if (process.env.NODE_ENV === 'production') {
+                return res.status(403).json({
+                    success: false,
+                    msg: 'Endpoint de prueba no disponible en producción'
+                });
+            }
+
+            const resumen = await ejecutarAlertasDebidaDiligencia();
+            return res.status(200).json({
+                success: true,
+                msg: 'Ejecución de alertas de debida diligencia completada (modo prueba/dev)',
+                data: resumen
+            });
+        } catch (error) {
+            return responderError(res, error, { msg: 'Error al ejecutar la prueba de alertas de debida diligencia' });
         }
     },
 
@@ -298,12 +893,19 @@ const httpProveedor = {
                     msg: 'Demasiados archivos en una petición'
                 });
             }
-            // VULN-014: solo nombre PDF estricto en la carga directa.
+            // VULN-014: solo nombre PDF estricto y tamaño mínimo/máximo en la carga directa.
             for (const a of archivos) {
                 if (!esNombrePdfValido(a.nombreOriginal)) {
                     return res.status(400).json({
                         success: false,
                         msg: 'El archivo no es un PDF válido'
+                    });
+                }
+                const tamano = Number(a.tamanio ?? a.size ?? a.tamano);
+                if (!Number.isFinite(tamano) || tamano < MIN_FILE_SIZE_BYTES) {
+                    return res.status(400).json({
+                        success: false,
+                        msg: `El archivo "${a.nombreOriginal}" es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.`
                     });
                 }
             }
@@ -470,14 +1072,35 @@ const httpProveedor = {
         try {
             const { CorreoElectronico, ccEmail } = req.body;
 
-            if (!CorreoElectronico) {
+            const correoNormalizado = String(CorreoElectronico || '').trim();
+            if (!correoNormalizado) {
                 return res.status(400).json({
                     success: false,
                     msg: "El correo electronico es obligatorio"
                 });
             }
+
+            // Validar que el correo no esté registrado/invitado por otro proveedor
+            const existente = await sharePointService.getSupplierByEmail(correoNormalizado);
+            if (existente) {
+                const esInvitacionPendiente = String(existente.estado || '').toLowerCase() === 'invitación_enviada'
+                    || String(existente.estadoProveedor || '').toLowerCase() === 'invitacion enviada';
+                const esActualizacionPendiente = ['pendiente actualización', 'pendiente actualizacion']
+                    .includes(String(existente.estadoProveedor || '').toLowerCase());
+
+                let msg = 'Ya existe un proveedor o una invitación registrada con este correo.';
+                if (esInvitacionPendiente || esActualizacionPendiente) {
+                    msg = 'Ya existe una invitación o solicitud pendiente con este correo. Usa la opción de reenviar correo.';
+                }
+
+                return res.status(400).json({
+                    success: false,
+                    msg
+                });
+            }
+
             console.log('Nuevo Pre-registro de proveedor');
-            console.log(`Email: ${CorreoElectronico}`);
+            console.log(`Email: ${correoNormalizado}`);
             console.log(`CC: ${ccEmail}`)
 
             // Generar el token unico
@@ -487,7 +1110,7 @@ const httpProveedor = {
 
             // Prepara datos iniciales para subir al SharePoint
             const supplierData = {
-                CorreoElectronico,
+                CorreoElectronico: correoNormalizado,
                 ccEmail,
                 fechaRegistroInicial: new Date().toISOString(),
                 estado: 'Invitación_enviada',
@@ -501,7 +1124,7 @@ const httpProveedor = {
             console.log('Registro inicial guardado en SharePoint');
 
             // Enviando correo de pre-registro
-            await enviarCorreoRegistro(CorreoElectronico, token, ccEmail || null);
+            await enviarCorreoRegistro(correoNormalizado, token, ccEmail || null);
             /* try {
                 console.log('Correo de pre-registro enviado al proveedor');
             } catch (emailError) {
@@ -513,10 +1136,11 @@ const httpProveedor = {
                 });
             } */
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: {
-                    CorreoElectronico,
+                    CorreoElectronico: correoNormalizado,
                     token
                 },
                 msg: "Se ha enviado un correo de pre-registro."
@@ -692,6 +1316,17 @@ const httpProveedor = {
                 'NombresApellidosResponsable', 'CargoResponsableFacturacion',
                 'CorreoElectronicoResponsable',
                 'TipoContribuyente', 'TipoProveedor', 'OtroTipoProveedor',
+                'TipoDocumentoProveedor', 'NombreComercial', 'Departamento',
+                'PersonaContactoContable',
+                'ActividadEconomicaCIIU',
+                'Tesoreria_NumeroCuentaBancaria', 'Tesoreria_TipoCuentaBancaria',
+                'Tesoreria_NombreBanco', 'Tesoreria_CodigoSwift', 'Tesoreria_CodigoABA',
+                // Req. 2 y 3
+                'TipoEmpresa', 'BeneficiarioFinal',
+                'RetencionRenta', 'TarifaRenta',
+                'RetencionIVA', 'TarifaIVA',
+                'RetencionICA', 'TarifaICA',
+                'TieneAccionistas5', 'AccionistasSocios',
                 'AutorizaDatosPersonales', 'AutorizaConflictos'
             ];
             const datos = Object.fromEntries(
@@ -730,6 +1365,9 @@ const httpProveedor = {
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
                     }
+                    if (motivo === 'tamano_minimo') {
+                        return res.status(400).json({ success: false, msg: `El archivo es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.` });
+                    }
                     if (motivo === 'activo') {
                         return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
                     }
@@ -748,23 +1386,28 @@ const httpProveedor = {
                 }
             }
 
-            const { TipoContribuyente, Pais, RazonSocial } = datos;
-
             // VULN-006: no permitir sobrescribir la ficha de otro proveedor.
             // Si la razón social enviada pertenece a un proveedor distinto al
             // titular del token, se rechaza.
-            if (RazonSocial && String(RazonSocial).trim() !== '') {
-                const razonEnviada = String(RazonSocial).trim();
-                if (razonEnviada !== preRegistro.RazonSocial) {
-                    const otroProveedor = await sharePointService.getSupplierByRazonSocial(razonEnviada);
-                    if (otroProveedor) {
-                        return res.status(400).json({
-                            success: false,
-                            msg: 'La Razón Social ya está registrada por otro proveedor'
-                        });
-                    }
+            const razonEnviada = String(datos.RazonSocial || '').trim();
+            if (razonEnviada && razonEnviada !== preRegistro.RazonSocial) {
+                const otroProveedor = await sharePointService.getSupplierByRazonSocial(razonEnviada);
+                if (otroProveedor) {
+                    return res.status(400).json({
+                        success: false,
+                        msg: 'La Razón Social ya está registrada por otro proveedor'
+                    });
                 }
             }
+
+            // Validar y normalizar los datos del proveedor (incluye la
+            // información contable y de tesorería) antes de tocar archivos.
+            const preparado = prepararDatosProveedor({ ...preRegistro, ...datos });
+            if (!preparado.ok) {
+                return res.status(400).json({ success: false, msg: preparado.msg });
+            }
+            const datosFinales = preparado.datos;
+            const { TipoContribuyente, Pais, RazonSocial } = datosFinales;
 
             // Obtener tipos de documentos según tipo de contribuyente
             const tiposRequeridos = obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais);
@@ -821,12 +1464,20 @@ const httpProveedor = {
 
             // Construir el objeto del proveedor
             // y mantener el estado como Pre-registro hasta que la empresa lo verifique
+            const fechaRegistro = new Date().toISOString();
             const proveedorCompleto = {
                 ...preRegistro,
                 ...datos,
+                ...datosFinales,
                 estado: 'Invitación_usada',
                 estadoProveedor: 'Pre-registro',
-                fechaRegistroCompleto: new Date().toISOString(),
+                fechaRegistroCompleto: fechaRegistro,
+                fecha_registro: fechaRegistro,
+                fecha_debida_diligencia: null,
+                proxima_actualizacion: null,
+                dias_para_vencimiento: null,
+                estado_alerta: null,
+                preaviso_30_dias_enviado: false,
                 Documentos: documentosGuardados
             };
 
@@ -856,6 +1507,7 @@ const httpProveedor = {
             }
 
             // Respuesta exitosa
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: {
@@ -903,8 +1555,8 @@ const httpProveedor = {
                 datosActualizar = req.body;
             }
 
-            // Validar que el admin esté autenticado
-            if (req.usuario.rol !== 'admin') {
+            // Validar que el administrador esté autenticado
+            if (normalizarRol(req.usuario?.rol) !== ROLES.ADMINISTRADORES) {
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -946,9 +1598,21 @@ const httpProveedor = {
                 }
             }
 
+            // Validar los datos obligatorios (incluye contables y tesorería)
+            // sobre la ficha existente, para que una edición parcial no borre
+            // información ya guardada. El admin puede ajustar cuentas manualmente.
+            const preparado = prepararDatosProveedor(
+                { ...proveedorExistente, ...datosActualizar },
+                { permitirCuentasManualesAdmin: true }
+            );
+            if (!preparado.ok) {
+                return res.status(400).json({ success: false, msg: preparado.msg });
+            }
+
             // Preparar objeto de actualización
             const updateData = {
                 ...datosActualizar,
+                ...preparado.datos,
                 updateAt: new Date().toISOString()
             }
 
@@ -986,6 +1650,9 @@ const httpProveedor = {
                     const motivo = validarArchivoMulter(file);
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo === 'tamano_minimo') {
+                        return res.status(400).json({ success: false, msg: `El archivo es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.` });
                     }
                     if (motivo === 'activo') {
                         return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
@@ -1032,6 +1699,7 @@ const httpProveedor = {
                 }
             }
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
@@ -1127,6 +1795,14 @@ const httpProveedor = {
                 }
             }
 
+            // Validar y normalizar sobre la ficha actual: si el formulario no
+            // envía un campo, se conserva el valor existente.
+            const preparado = prepararDatosProveedor({ ...proveedor, ...proveedorData });
+            if (!preparado.ok) {
+                return res.status(400).json({ success: false, msg: preparado.msg });
+            }
+            const datosFinales = preparado.datos;
+
             // Procesar nuevos archivos subidos
             let nuevosDocs = [];
             const uploadTimestamp = Date.now();
@@ -1136,6 +1812,9 @@ const httpProveedor = {
                     const motivo = validarArchivoMulter(file);
                     if (motivo === 'tamano') {
                         return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+                    }
+                    if (motivo === 'tamano_minimo') {
+                        return res.status(400).json({ success: false, msg: `El archivo es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.` });
                     }
                     if (motivo === 'activo') {
                         return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
@@ -1164,13 +1843,7 @@ const httpProveedor = {
 
             // Actualizar el proveedor y cambiar estado a "Actualizado"
             const updateData = {
-                Pais,
-                NIT,
-                DV,
-                RazonSocial: razonSocialFinal,
-                DireccionNotificacion,
-                Telefono,
-                Ciudad,
+                ...datosFinales,
                 CorreoElectronico,
                 NombreRepresentante,
                 TipoDocumentoRepresentante,
@@ -1184,7 +1857,6 @@ const httpProveedor = {
                 NombresApellidosResponsable,
                 CargoResponsableFacturacion,
                 CorreoElectronicoResponsable,
-                TipoContribuyente,
                 TipoProveedor,
                 Documentos: todosDocs,
                 estadoProveedor: "Actualizado",
@@ -1216,6 +1888,7 @@ const httpProveedor = {
                 console.error('Error al notificar a la empresa:', emailError);
             }
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
@@ -1265,6 +1938,7 @@ const httpProveedor = {
             // Enviar correo de actualización con el enlace que incluya el token y el año
             await enviarCorreoActualizacion(proveedorActualizado.CorreoElectronico, tokenActualizacion);
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
@@ -1285,8 +1959,9 @@ const httpProveedor = {
             const { razonSocial } = req.params;
             const { comentario } = req.body;
 
-            // Validar que el admin esté autenticado
-            if (req.usuario.rol !== 'admin') {
+            // Validar que el usuario tenga permiso de aprobación
+            const rolAprobador = normalizarRol(req.usuario?.rol);
+            if (![ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO].includes(rolAprobador)) {
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -1302,7 +1977,7 @@ const httpProveedor = {
                 });
             }
 
-            // Validar que el proveedor esté en estado "Pre-registro"
+            // Validar que el proveedor esté en estado "Pre-registro" o "Pendiente Actualización"
             if (proveedor.estadoProveedor !== "Pre-registro" && proveedor.estadoProveedor !== 'Pendiente Actualización') {
                 return res.status(400).json({
                     success: false,
@@ -1310,17 +1985,69 @@ const httpProveedor = {
                 });
             }
 
+            const comentarioTexto = String(comentario ?? '').trim();
+            const archivoEvaluacion = req.file;
+
+            if (!archivoEvaluacion) {
+                return res.status(400).json({
+                    success: false,
+                    msg: 'Debe adjuntar el archivo "Evaluación de Riesgos" para aprobar el registro'
+                });
+            }
+
+            const motivoArchivo = validarArchivoMulter(archivoEvaluacion);
+            if (motivoArchivo === 'tamano') {
+                return res.status(413).json({ success: false, msg: 'El archivo supera los 10 MB permitidos' });
+            }
+            if (motivoArchivo === 'tamano_minimo') {
+                return res.status(400).json({ success: false, msg: `El archivo es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.` });
+            }
+            if (motivoArchivo === 'activo') {
+                return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
+            }
+            if (motivoArchivo) {
+                return res.status(400).json({ success: false, msg: 'El archivo de Evaluación de Riesgos no es un PDF válido' });
+            }
+
             // Determinar el nuevo estado según el caso
             const esPreRegistro = proveedor.estadoProveedor === "Pre-registro";
             const nuevoEstado = esPreRegistro ? "Registrado" : "Actualizado";
+            const cicloDebidaDiligencia = calcularCicloDebidaDiligencia(new Date());
 
-            // Actualizar el estado del proveedor a "Actualizado"
+            const timestamp = Date.now();
+            const nombreSeguro = sanitizeFileName(archivoEvaluacion.originalname);
+            const nombreGuardado = `evaluacion-riesgos-${timestamp}-${nombreSeguro}`;
+            const docsExistentes = Array.isArray(proveedor.Documentos) ? proveedor.Documentos : [];
+            const documentoEvaluacion = {
+                tipo: 'EVALUACIÓN DE RIESGOS',
+                nombre: nombreGuardado,
+                nombreOriginal: archivoEvaluacion.originalname,
+                url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`,
+                fechaCarga: new Date().toISOString(),
+                cargadoPor: req.usuario?.email || req.usuario?.nombre || null
+            };
+
+            // Actualizar el estado del proveedor, ciclo de debida diligencia y documento de evaluación
             await sharePointService.updateSupplier(razonSocial, {
                 estadoProveedor: nuevoEstado,
-                comentarioAprobacion: comentario || null,
-                fechaAprobacion: new Date(),
-                aprobadoPor: req.usuario.nombre
-            });
+                comentarioAprobacion: comentarioTexto || null,
+                fechaAprobacion: new Date(cicloDebidaDiligencia.fecha_debida_diligencia),
+                aprobadoPor: req.usuario.nombre,
+                evaluacionRiesgos: {
+                    nombre: nombreGuardado,
+                    nombreOriginal: archivoEvaluacion.originalname,
+                    url: documentoEvaluacion.url,
+                    fecha: new Date(cicloDebidaDiligencia.fecha_debida_diligencia).toISOString(),
+                    usuario: req.usuario?.email || req.usuario?.nombre || null,
+                    comentario: comentarioTexto || null
+                },
+                Documentos: [...docsExistentes, documentoEvaluacion],
+                ...cicloDebidaDiligencia
+            }, [{
+                buffer: archivoEvaluacion.buffer,
+                originalname: archivoEvaluacion.originalname,
+                savedName: nombreGuardado
+            }]);
 
             // Obtener el proveedor actualizado despúes del cambio
             const proveedorActualizado = await sharePointService.getSupplierByRazonSocial(razonSocial);
@@ -1332,7 +2059,7 @@ const httpProveedor = {
                 await enviarCorreoAprobacionActualizacion(proveedorActualizado);
             }
 
-
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
@@ -1353,8 +2080,9 @@ const httpProveedor = {
             const { razonSocial } = req.params;
             const { comentario } = req.body;
 
-            // Validar que el admin esté autenticado
-            if (req.usuario.rol !== 'admin') {
+            // Validar que el usuario tenga permiso de aprobación/rechazo
+            const rolAprobador = normalizarRol(req.usuario?.rol);
+            if (![ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO].includes(rolAprobador)) {
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -1370,32 +2098,41 @@ const httpProveedor = {
                 });
             }
 
-            // Validar que el proveedor esté en estado "Pre-registro"
-            if (proveedor.estadoProveedor !== "Pre-registro") {
+            // Validar que el proveedor esté en estado "Pre-registro" o "Pendiente Actualización"
+            if (proveedor.estadoProveedor !== "Pre-registro" && proveedor.estadoProveedor !== "Pendiente Actualización") {
                 return res.status(400).json({
                     success: false,
-                    msg: "Este proveedor ya esta registrado"
+                    msg: "Este proveedor no está en estado de Pre-registro o Pendiente Actualización"
+                });
+            }
+
+            const comentarioTexto = String(comentario ?? '').trim();
+            if (!comentarioTexto) {
+                return res.status(400).json({
+                    success: false,
+                    msg: 'Debe ingresar un comentario con el motivo del rechazo'
                 });
             }
 
             // Actualizar el estado del proveedor a "Inactivo"
             await sharePointService.updateSupplier(razonSocial, {
                 estadoProveedor: "Inactivo",
-                comentarioAprobacion: comentario || null,
+                comentarioAprobacion: comentarioTexto,
                 fechaAprobacion: new Date(),
-                aprobadoPor: req.usuario.name
+                aprobadoPor: req.usuario?.nombre || req.usuario?.email || null
             });
 
             // Obtener el proveedor actualizado despúes del cambio
             const proveedorActualizado = await sharePointService.getSupplierByRazonSocial(razonSocial);
 
-            // Enviar correo de aprobación al proveedor
+            // Enviar correo de rechazo al proveedor
             try {
                 await enviarCorreoRechazar(proveedorActualizado);
             } catch (mailError) {
-                console.warn('Falló el envío del correo de aprobación:', mailError);
+                console.warn('Falló el envío del correo de rechazo:', mailError);
             }
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
@@ -1431,6 +2168,7 @@ const httpProveedor = {
 
             const estadoActualizado = await sharePointService.getSupplierByRazonSocial(razonSocial);
 
+            invalidarCacheResumen();
             res.status(200).json({
                 success: true,
                 data: estadoActualizado,

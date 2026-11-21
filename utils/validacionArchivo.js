@@ -1,4 +1,4 @@
-import { ALLOWED_MIMES, MAX_FILE_SIZE_BYTES } from '../config/uploadLimits.js';
+import { ALLOWED_MIMES, MIN_FILE_SIZE_BYTES, MAX_FILE_SIZE_BYTES } from '../config/uploadLimits.js';
 import zlib from 'node:zlib';
 
 /*
@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
  * - Extension: exactamente una y .pdf (sin dobles, rutas ni control chars).
  * - Content-Type declarado: application/pdf.
  * - Contenido real: %PDF- en 0 y %%EOF cerca del final.
- * - Tamaño máximo 10 MB y sin vacío.
+ * - Tamaño mínimo y máximo (evita archivos vacíos/corruptos/en blanco).
  * - Contenido activo: rechazo estricto de /JavaScript, /JS, /Launch,
  *   /EmbeddedFile, /RichMedia, /OpenAction y /AA (incl. streams FlateDecode).
  * No abre ni ejecuta el archivo; solo mira bytes.
@@ -37,8 +37,8 @@ export function esMimetypePdf(mimetype) {
 
 export function esBufferPdfReal(buffer) {
     if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) return false;
+    if (buffer.length < MIN_FILE_SIZE_BYTES) return false;
     if (buffer.length > MAX_FILE_SIZE_BYTES) return false;
-    if (buffer.length < 10) return false;
     // %PDF- en posición 0 (no más adelante).
     const inicio = buffer.subarray(0, 5).toString('latin1');
     if (inicio !== '%PDF-') return false;
@@ -107,8 +107,10 @@ export function validarArchivoMulter(file) {
     if (!file || !esNombrePdfValido(file.originalname)) return 'nombre';
     if (!esMimetypePdf(file.mimetype)) return 'tipo';
     if (typeof file.size === 'number' && file.size === 0) return 'vacio';
+    if (typeof file.size === 'number' && file.size < MIN_FILE_SIZE_BYTES) return 'tamano_minimo';
     if (typeof file.size === 'number' && file.size > MAX_FILE_SIZE_BYTES) return 'tamano';
     if (!file.buffer || file.buffer.length === 0) return 'vacio';
+    if (file.buffer.length < MIN_FILE_SIZE_BYTES) return 'tamano_minimo';
     if (file.buffer.length > MAX_FILE_SIZE_BYTES) return 'tamano';
     if (!esBufferPdfReal(file.buffer)) return 'contenido';
     if (contieneContenidoActivo(file.buffer)) return 'activo';

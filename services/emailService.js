@@ -17,6 +17,14 @@ export const escapeHtml = (valor = '') => String(valor ?? '').replace(/[&<>"']/g
     }
 });
 
+// Los correos solo muestran los últimos 4 dígitos de la cuenta bancaria.
+export const enmascararCuenta = (cuenta = '') => {
+    const limpio = String(cuenta ?? '').replace(/\s+/g, '');
+    if (!limpio) return 'N/A';
+    if (limpio.length <= 4) return '****';
+    return `****${limpio.slice(-4)}`;
+};
+
 // Si EMAIL_PROVIDER=graph, usa Graph API; de lo contrario, SMPT (por defecto)
 const EMAIL_PROVIDER = process.env.EMAIL_PROVIDER || 'smtp'
 
@@ -86,7 +94,7 @@ export const enviarCorreoRegistro = async (CorreoElectronico, token, ccEmail = n
         throw new Error('Token es requerido para el pre-registro')
     }
 
-    const urlFormulario = getUrlFrontend(`formulario-proveedor/${token}`);
+    const urlFormulario = getUrlFrontend(`#/formulario-proveedor/${token}`);
     const urlSegura = escapeHtml(urlFormulario);
 
     const html = `
@@ -132,7 +140,12 @@ export const enviarCorreoRevisionEmpresa = async (proveedor) => {
         DV,
         NombreRepresentante,
         CorreoElectronico,
-        Telefono
+        Telefono,
+        Tesoreria_NumeroCuentaBancaria,
+        Tesoreria_TipoCuentaBancaria,
+        Tesoreria_NombreBanco,
+        Tesoreria_CodigoSwift,
+        Tesoreria_CodigoABA
     } = proveedor
 
     const destinatario = process.env.EMAIL_NOTIFICACION_EMPRESA || process.env.EMAIL_USER;
@@ -165,6 +178,28 @@ export const enviarCorreoRevisionEmpresa = async (proveedor) => {
                 <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Teléfono:</td>
                 <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Telefono || 'N/A')}</td>
                 </tr>
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Banco:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_NombreBanco || 'N/A')}</td>
+                </tr>
+                <tr style="background-color: #f0f0f0;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Tipo de cuenta:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_TipoCuentaBancaria || 'N/A')}</td>
+                </tr>
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Cuenta bancaria:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(enmascararCuenta(Tesoreria_NumeroCuentaBancaria))}</td>
+                </tr>
+                ${Tesoreria_CodigoSwift ? `
+                <tr style="background-color: #f0f0f0;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">SWIFT / BIC:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_CodigoSwift)}</td>
+                </tr>` : ''}
+                ${Tesoreria_CodigoABA ? `
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Código ABA:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_CodigoABA)}</td>
+                </tr>` : ''}
             </table>
             
             <p style="text-align: center; margin: 20px 0;">
@@ -443,4 +478,73 @@ export const enviarCorreoResumenActualizacion = async ({ exitos, fallos, total }
     `
 
     await sendEmail(adminEmail, `Resumen actualización masiva - ${fecha}`, html);
+};
+
+export const enviarCorreoPreavisoDebidaDiligencia = async (proveedor) => {
+    const correo = proveedor?.CorreoElectronico;
+    if (!correo) return;
+
+    const razonSocial = escapeHtml(proveedor?.RazonSocial || 'Proveedor');
+    const proxima = proveedor?.proxima_actualizacion ? new Date(proveedor.proxima_actualizacion) : null;
+    const fechaProxima = proxima && !Number.isNaN(proxima.getTime())
+        ? escapeHtml(proxima.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+        : 'No disponible';
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+            <h2 style="color: #b45309;">⏰ Preaviso de vencimiento de debida diligencia</h2>
+            <p>Estimado(a) proveedor <strong>${razonSocial}</strong>,</p>
+            <p>
+                Le informamos que su debida diligencia está próxima a vencer en <strong>30 días</strong>.
+            </p>
+            <div style="background: #fff7ed; border: 1px solid #fdba74; padding: 14px; border-radius: 8px;">
+                <p style="margin: 0;"><strong>Fecha próxima de actualización:</strong> ${fechaProxima}</p>
+            </div>
+            <p style="margin-top: 16px;">
+                Le recomendamos preparar la información y documentación necesaria para realizar la actualización oportuna cuando reciba la solicitud correspondiente.
+            </p>
+            <p style="color: #666; font-size: 13px;">
+                Este es un mensaje automático. Si tiene dudas, puede responder a este correo.
+            </p>
+            <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;">
+            <p style="color: #666; font-size: 12px;"><strong>PCH San Bartolomé S.A.S E.S.P</strong></p>
+        </div>
+    `;
+
+    await sendEmail(correo, 'Preaviso: su debida diligencia vence en 30 días', html, null, proveedor?.ccEmail || null);
+};
+
+export const enviarCorreoVencimientoDebidaDiligencia = async (proveedor) => {
+    const correo = proveedor?.CorreoElectronico;
+    if (!correo) return;
+
+    const razonSocial = escapeHtml(proveedor?.RazonSocial || 'Proveedor');
+    const proxima = proveedor?.proxima_actualizacion ? new Date(proveedor.proxima_actualizacion) : null;
+    const fechaProxima = proxima && !Number.isNaN(proxima.getTime())
+        ? escapeHtml(proxima.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+        : 'No disponible';
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+            <h2 style="color: #dc2626;">⚠️ Debida diligencia vencida</h2>
+            <p>Estimado(a) proveedor <strong>${razonSocial}</strong>,</p>
+            <p>
+                Su debida diligencia se encuentra <strong>vencida</strong>. Es necesario actualizar su información para mantener su estado al día.
+            </p>
+            <div style="background: #fef2f2; border: 1px solid #fca5a5; padding: 14px; border-radius: 8px;">
+                <p style="margin: 0;"><strong>Fecha de vencimiento (próxima actualización):</strong> ${fechaProxima}</p>
+                <p style="margin: 8px 0 0 0;"><strong>Estado:</strong> Vencido</p>
+            </div>
+            <p style="margin-top: 16px;">
+                Por favor atienda la actualización a la mayor brevedad posible o comuníquese con el área correspondiente si requiere apoyo.
+            </p>
+            <p style="color: #666; font-size: 13px;">
+                Este es un recordatorio automático diario mientras la debida diligencia permanezca vencida.
+            </p>
+            <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;">
+            <p style="color: #666; font-size: 12px;"><strong>PCH San Bartolomé S.A.S E.S.P</strong></p>
+        </div>
+    `;
+
+    await sendEmail(correo, 'Alerta: su debida diligencia se encuentra vencida', html, null, proveedor?.ccEmail || null);
 };

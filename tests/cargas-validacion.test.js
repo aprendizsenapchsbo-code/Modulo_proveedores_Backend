@@ -24,7 +24,35 @@ vi.mock('../services/sharePointServices.js', () => ({
       RazonSocial: 'Proveedor Uno SAS',
       CorreoElectronico: 'proveedor@example.test',
       estadoProveedor: 'Registrado',
-      Documentos: []
+      Documentos: [],
+      Pais: 'Colombia',
+      TipoContribuyente: 'Persona Jurídica',
+      TipoDocumentoProveedor: 'NIT',
+      NIT: '900123456',
+      DV: '1',
+      NombreComercial: 'Proveedor Uno',
+      DireccionNotificacion: 'Calle 1',
+      Departamento: 'Bogotá D.C.',
+      Ciudad: 'Bogotá',
+      Telefono: '5550001',
+      PersonaContactoContable: 'Carlos Contable',
+      CuentaContablePorPagar: '220501',
+      CuentaContablePorCobrar: '130501',
+      CuentaContablePorAnticipos: '133001',
+      ActividadEconomicaCIIU: '6201',
+      Tesoreria_NumeroCuentaBancaria: '12345678901',
+      Tesoreria_TipoCuentaBancaria: 'Ahorros',
+      Tesoreria_NombreBanco: 'Bancolombia',
+      TipoEmpresa: 'Privada',
+      BeneficiarioFinal: 'Beneficiario Final SAS',
+      RetencionRenta: 'No',
+      TarifaRenta: null,
+      RetencionIVA: 'No',
+      TarifaIVA: null,
+      RetencionICA: 'No',
+      TarifaICA: null,
+      TieneAccionistas5: 'No',
+      AccionistasSocios: []
     })),
     getSupplierByToken: vi.fn(async (token) => {
       if (token === 'token-valido-12345678901234567890') {
@@ -40,7 +68,7 @@ vi.mock('../services/sharePointServices.js', () => ({
     getSupplierByUpdateToken: vi.fn(async () => null),
     getSupplierByEmail: vi.fn(async () => null),
     updateSupplier: vi.fn(async () => {}),
-    downloadFile: vi.fn(async () => Buffer.from('%PDF-1.4 fake %%EOF')),
+    downloadFile: vi.fn(async () => Buffer.from(`%PDF-1.4\n${' '.repeat(70 * 1024)}\n%%EOF`)),
     createUploadSession: vi.fn(async () => 'http://127.0.0.1:9/upload'),
     ensureFolder: vi.fn(async () => {}),
     deleteSupplierBaseFolder: vi.fn(async () => {}),
@@ -85,7 +113,7 @@ let app;
 let jwtLib;
 
 function pdfValido() {
-  return Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+  return Buffer.from(`%PDF-1.4\n1 0 obj<<>>endobj\n${' '.repeat(70 * 1024)}\ntrailer<<>>\n%%EOF`);
 }
 
 function pdfGrande(bytes) {

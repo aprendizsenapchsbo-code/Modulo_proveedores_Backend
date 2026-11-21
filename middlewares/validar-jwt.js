@@ -52,7 +52,11 @@ export const validarJWT = async (req, res, next) => {
 
         // Adjuntar usuario al request (sin el passwordHash)
         const { passwordHash, ...usuarioSinPassword } = usuario;
-        req.usuario = usuarioSinPassword;
+        // Normalizar rol para compatibilidad con registros existentes.
+        req.usuario = {
+            ...usuarioSinPassword,
+            rol: normalizarRol(usuarioSinPassword.rol)
+        };
         next();
     } catch (error) {
         console.error('Error validando JWT:', error.message);
@@ -63,14 +67,63 @@ export const validarJWT = async (req, res, next) => {
     }
 };
 
-// Middleware para verificar rol de admin
-export const esAdmin = (req, res, next) => {
-    if (req.usuario?.rol === 'admin') {
-        next();
-    } else {
-        res.status(403).json({
+export const ROLES = {
+    ADMINISTRADORES: 'administradores',
+    OFICIAL_CUMPLIMIENTO: 'oficial_cumplimiento',
+    CONSULTA: 'consulta',
+    USUARIO: 'usuario'
+};
+
+export const ROLES_VALIDOS = Object.values(ROLES);
+
+export function normalizarRol(rol) {
+    const r = String(rol || '').trim().toLowerCase();
+    if (r === 'admin' || r === 'administrador' || r === 'administradores') return ROLES.ADMINISTRADORES;
+    if (r === 'oficial_cumplimiento' || r === 'oficial cumplimiento' || r === 'oficialcumplimiento') return ROLES.OFICIAL_CUMPLIMIENTO;
+    if (r === 'consulta') return ROLES.CONSULTA;
+    if (r === 'usuario' || r === 'user') return ROLES.USUARIO;
+    return r || ROLES.USUARIO;
+}
+
+export function tieneRol(req, ...rolesPermitidos) {
+    const rol = normalizarRol(req.usuario?.rol);
+    const permitidos = rolesPermitidos.flat().map(normalizarRol);
+    return permitidos.includes(rol);
+}
+
+export function requiereRoles(...rolesPermitidos) {
+    const permitidos = rolesPermitidos.flat().map(normalizarRol);
+    return (req, res, next) => {
+        if (tieneRol(req, permitidos)) return next();
+        const soloAdmin = permitidos.length === 1 && permitidos[0] === ROLES.ADMINISTRADORES;
+        return res.status(403).json({
             success: false,
-            msg: 'Acceso denegado - se requiere permisos de administrador'
+            msg: soloAdmin
+                ? 'Acceso denegado - se requiere permisos de administrador'
+                : 'Acceso denegado - no tienes permisos para esta acción'
+        });
+    };
+}
+
+// Compatibilidad: administradores (y admin legado ya normalizado)
+export const esAdmin = requiereRoles(ROLES.ADMINISTRADORES);
+
+export const puedeAprobarRegistros = requiereRoles(ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO);
+
+export const puedeConsultarProveedores = requiereRoles(
+    ROLES.ADMINISTRADORES,
+    ROLES.OFICIAL_CUMPLIMIENTO,
+    ROLES.CONSULTA,
+    ROLES.USUARIO
+);
+
+export const bloquearSoloLectura = (req, res, next) => {
+    const rol = normalizarRol(req.usuario?.rol);
+    if (rol === ROLES.CONSULTA || rol === ROLES.USUARIO) {
+        return res.status(403).json({
+            success: false,
+            msg: 'Acceso denegado - tu rol es de solo lectura'
         });
     }
+    return next();
 };

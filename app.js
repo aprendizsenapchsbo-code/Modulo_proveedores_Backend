@@ -1,9 +1,11 @@
 // app.js
 import "dotenv/config"
 import './tareas/actualizacionMasiva.js';  // Esto dispara la programación autómatica
+import './tareas/alertaDebidaDiligencia.js'; // Cron diario: preaviso 30 días / alerta vencidos
 import express from 'express';
 import cors from "cors";
 import morgan from "morgan";
+import compression from "compression";
 import users from "./routes/users.js";
 import proveedores from "./routes/proveedores.js";
 import helmet from "helmet";
@@ -67,6 +69,9 @@ const corsOptions = {
 
 // 3. Aplicar CORS
 app.use(cors(corsOptions));
+
+// Compresión HTTP para reducir tamaño de respuestas JSON.
+app.use(compression());
 
 // Parsear JSON
 app.use(express.json());

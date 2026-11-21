@@ -59,6 +59,34 @@ describe('VULN-012: escape HTML en correos', () => {
     expect(escapeHtml(123)).toBe('123');
   });
 
+  it('enviarCorreoRevisionEmpresa enmascara la cuenta bancaria', async () => {
+    await ultimoHtml();
+    const { enmascararCuenta } = emailService;
+    expect(enmascararCuenta('12345678901')).toBe('****8901');
+    expect(enmascararCuenta('1234')).toBe('****');
+    expect(enmascararCuenta('')).toBe('N/A');
+
+    await emailService.enviarCorreoRevisionEmpresa({
+      RazonSocial: 'Proveedor SAS',
+      NIT: '900123456',
+      DV: '1',
+      NombreRepresentante: 'Ana',
+      CorreoElectronico: 'proveedor@example.test',
+      Telefono: '5550001',
+      Tesoreria_NombreBanco: '<b>Bancolombia</b>',
+      Tesoreria_TipoCuentaBancaria: 'Ahorros',
+      Tesoreria_NumeroCuentaBancaria: '12345678901',
+      Tesoreria_CodigoSwift: 'BCMRCOBB'
+    });
+
+    expect(correosCapturados).toHaveLength(1);
+    const html = correosCapturados[0].html;
+    expect(html).toContain('****8901');
+    expect(html).not.toContain('12345678901');
+    expect(html).toContain('&lt;b&gt;Bancolombia&lt;/b&gt;');
+    expect(html).toContain('BCMRCOBB');
+  });
+
   it('enviarCorreoRevisionEmpresa escapa razón social con enlace malicioso', async () => {
     await ultimoHtml();
     const payload = '<a href="https://malicioso.example/login">Inicia sesión</a>';

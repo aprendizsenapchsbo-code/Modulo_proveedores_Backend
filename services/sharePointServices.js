@@ -10,6 +10,30 @@ class SharePointService {
         this.driveId = process.env.SHAREPOINT_ID_SIG;
         this.basePath = process.env.SHAREPOINT_DOCUMENTOS_FOLDER; // Carpeta raiz
         this.suppliersFolder = 'Proveedores' // Subcarpeta para proveedores
+        this.suppliersCacheTtlMs = 45 * 1000; // TTL corto para acelerar dashboard/búsquedas
+        this._suppliersCache = { data: null, ts: 0 };
+    }
+
+    invalidateSuppliersCache() {
+        this._suppliersCache = { data: null, ts: 0 };
+    }
+
+    async getAllSuppliersCached({ force = false } = {}) {
+        const ahora = Date.now();
+        if (!force && this._suppliersCache.data && (ahora - this._suppliersCache.ts) < this.suppliersCacheTtlMs) {
+            return this._suppliersCache.data;
+        }
+
+        const todos = [];
+        let skipToken = null;
+        do {
+            const resultado = await this.getAllSuppliersParallel(200, skipToken);
+            todos.push(...(resultado.data || []));
+            skipToken = resultado.nextSkipToken;
+        } while (skipToken);
+
+        this._suppliersCache = { data: todos, ts: Date.now() };
+        return todos;
     }
 
     // Codificar cada segmento de la ruta para evitar problemas con caracteres especiales
@@ -284,6 +308,7 @@ class SharePointService {
                 }
             }
         }
+        this.invalidateSuppliersCache();
         return { success: true, folderPath };
     }
 
@@ -297,7 +322,7 @@ class SharePointService {
             const token = await authService.getAccessToken();
             const encodedPath = this.encodedPath(supplierBase);
             
-            let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$top=${limit}`;
+            let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$select=name,id,folder&$top=${limit}`;
             if (skipToken) {
                 url += `&$skiptoken=${skipToken}`;
             }
@@ -319,7 +344,7 @@ class SharePointService {
                     // Obtener subcarpetas de años para este proveedor
                     const proveedorFolderPath = `${supplierBase}/${item.name}`;
                     const encodedProveedor = this.encodedPath(proveedorFolderPath);
-                    const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedProveedor}:/children`;
+                    const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedProveedor}:/children?$select=name,id,folder`;
                     const yearsRes = await axios.get(yearsUrl, {
                         headers: {
                             Authorization: `Bearer ${token}`
@@ -386,7 +411,7 @@ class SharePointService {
 
         const supplierBase = `${this.basePath}/${this.suppliersFolder}`;
         const encodedPath = this.encodedPath(supplierBase);
-        let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$top=${limit}`;
+        let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$select=name,id,folder&$top=${limit}`;
         if (skipToken) url += `&$skiptoken=${skipToken}`;
 
         const response = await axios.get(url, {
@@ -401,7 +426,7 @@ class SharePointService {
             try {
                 const proveedorFolderPath = `${supplierBase}/${folder.name}`;
                 const encoded = this.encodedPath(proveedorFolderPath);
-                const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/children`;
+                const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/children?$select=name,id,folder`;
 
                 const yearsRes = await axios.get(yearsUrl, {
                     headers: {
@@ -455,18 +480,9 @@ class SharePointService {
 
     // Función para busqueda de proveedores
     async searchSuppliers(filtros = {}) {
-        const todos = [];
-        let skipToken = null;
-        const limit = 200;  // número de proveedores por página (más grande para menos peticiones)
+        const todos = await this.getAllSuppliersCached();
 
-        // Recorre todas las páginas hasta que no haya más
-        do {
-            const resultado = await this.getAllSuppliersParallel(limit, skipToken);
-            todos.push(...resultado.data);
-            skipToken = resultado.nextSkipToken;
-        } while (skipToken);
-
-        // Aplicar los filtros sobre el array completo
+        // Aplicar los filtros sobre el array completo (en memoria, sobre caché)
         let filtrados = todos;
 
         if (filtros.estadoProveedor) {
@@ -708,7 +724,9 @@ class SharePointService {
             }
     
             const merged = { ...existing, ...updateData, updateAt: new Date().toISOString() };
-            return await this.saveSupplierData(merged, files, anioFinal);
+            const resultado = await this.saveSupplierData(merged, files, anioFinal);
+            this.invalidateSuppliersCache();
+            return resultado;
         } catch (error) {
             console.error('Error no se pudo actualizar el proveedor:', error.message);
             throw error;
@@ -752,6 +770,7 @@ class SharePointService {
                     Authorization: `Bearer ${token}`
                 }
             });
+            this.invalidateSuppliersCache();
             console.log(`Carpeta del año ${anio} eliminada para: ${razonSocial}`);
         } catch (error) {
             console.error('Error al eliminar la carpeta del año:', error.message);
@@ -773,6 +792,7 @@ class SharePointService {
             await axios.delete(url, {
                 headers: { Authorization: `Bearer ${token}` }
             });
+            this.invalidateSuppliersCache();
             console.log(`Carpeta base del proveedor eliminada: ${baseFolder}`);
         } catch (error) {
             console.error('Error al eliminar la carpeta base del proveedor:', error.message);
@@ -841,6 +861,6 @@ class SharePointService {
             }
         });
     }
-}
+} 
 
 export default new SharePointService();

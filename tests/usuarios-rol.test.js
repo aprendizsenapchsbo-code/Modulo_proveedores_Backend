@@ -147,7 +147,7 @@ describe('VULN-003: PUT /api/usuario/:email (anti escalada de rol)', () => {
     expect(response.status).toBe(403);
   });
 
-  it('un admin sí puede cambiar el rol de otro usuario', async () => {
+  it('un admin sí puede cambiar el rol de otro usuario (normaliza rol legado)', async () => {
     const token = firmarToken('admin@example.test', 'admin');
     const response = await request(app)
       .put('/api/usuario/usuario@example.test')
@@ -157,7 +157,7 @@ describe('VULN-003: PUT /api/usuario/:email (anti escalada de rol)', () => {
     expect(response.status).toBe(200);
     expect(usersServices.updateUser).toHaveBeenCalledWith(
       'usuario@example.test',
-      expect.objectContaining({ rol: 'admin' })
+      expect.objectContaining({ rol: 'administradores' })
     );
   });
 });

@@ -38,7 +38,7 @@ vi.mock('../services/sharePointServices.js', () => ({
     }),
     getSupplierByUpdateToken: vi.fn(async () => null),
     updateSupplier: vi.fn(async () => {}),
-    downloadFile: vi.fn(async () => Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')),
+    downloadFile: vi.fn(async () => Buffer.from(`%PDF-1.4\n1 0 obj<<>>endobj\n${' '.repeat(70 * 1024)}\ntrailer<<>>\n%%EOF`)),
     createUploadSession: vi.fn(async () => 'http://127.0.0.1:9/upload'),
     ensureFolder: vi.fn(async () => {}),
     deleteSupplierBaseFolder: vi.fn(async () => {}),
@@ -87,12 +87,16 @@ async function crearApp() {
 
 const CUERPO_VALIDO = {
   Pais: 'Colombia',
+  TipoContribuyente: 'Persona Jurídica',
+  TipoDocumentoProveedor: 'NIT',
   NIT: '900123456',
   DV: '1',
   RazonSocial: 'Proveedor Uno SAS',
+  NombreComercial: 'Proveedor Uno',
   DireccionNotificacion: 'Calle 1',
+  Departamento: 'Bogotá D.C.',
   Telefono: '5550001',
-  Ciudad: 'Bogota',
+  Ciudad: 'Bogotá',
   NombreRepresentante: 'Ana Representante',
   TipoDocumentoRepresentante: 'Cédula de Ciudadanía',
   NumeroIdentificacion: '1234567890',
@@ -105,8 +109,26 @@ const CUERPO_VALIDO = {
   NombresApellidosResponsable: 'Sara Facturacion',
   CargoResponsableFacturacion: 'Contadora',
   CorreoElectronicoResponsable: 'sara@example.test',
-  TipoContribuyente: 'Persona Jurídica',
   TipoProveedor: 'Tecnología',
+  PersonaContactoContable: 'Carlos Contable',
+  CuentaContablePorPagar: '220501',
+  CuentaContablePorCobrar: '130501',
+  CuentaContablePorAnticipos: '133001',
+  ActividadEconomicaCIIU: '6201',
+  Tesoreria_NumeroCuentaBancaria: '12345678901',
+  Tesoreria_TipoCuentaBancaria: 'Ahorros',
+  Tesoreria_NombreBanco: 'Bancolombia',
+  TipoEmpresa: 'Privada',
+  BeneficiarioFinal: 'Beneficiario Final SAS',
+  RetencionRenta: 'No',
+  TarifaRenta: null,
+  RetencionIVA: 'No',
+  TarifaIVA: null,
+  RetencionICA: 'No',
+  TarifaICA: null,
+  TieneAccionistas5: 'No',
+  AccionistasSocios: [],
+
   AutorizaDatosPersonales: true,
   AutorizaConflictos: true,
   archivosSubidos: [
@@ -169,5 +191,131 @@ describe('VULN-011: completarRegistro con lista blanca', () => {
     expect(ficha.campoInventado).toBeUndefined();
     expect(ficha.anioRegistro).toBeUndefined();
     expect(ficha.fechaRegistroCompleto).not.toBe('1999-01-01');
+  });
+
+  it('rechaza si falta un dato nuevo obligatorio', async () => {
+    const { NombreComercial, ...sinNombreComercial } = CUERPO_VALIDO;
+
+    const r = await request(app)
+      .post('/api/proveedor/registro/completar-registro-carga-directa/token-valido-12345678901234567890')
+      .send(sinNombreComercial);
+
+    expect(r.status).toBe(400);
+    expect(r.body.success).toBe(false);
+    expect(r.body.msg).toContain('Nombre comercial');
+    expect(fichasGuardadas).toHaveLength(0);
+  });
+
+  it('deriva el titular de tesorería y no confía en lo que envíe el cliente', async () => {
+    const r = await request(app)
+      .post('/api/proveedor/registro/completar-registro-carga-directa/token-valido-12345678901234567890')
+      .send({
+        ...CUERPO_VALIDO,
+        Tesoreria_TipoIdentificacion: 'Pasaporte',
+        Tesoreria_NumeroIdentificacion: '999999',
+        Tesoreria_NombreRazonSocial: 'Tercero SAS',
+        Tesoreria_Direccion: 'Otra dirección',
+        Tesoreria_Pais: 'Otro país',
+        Tesoreria_Ciudad: 'Otra ciudad'
+      });
+
+    expect(r.status).toBe(200);
+    const ficha = fichasGuardadas[0];
+    expect(ficha.Tesoreria_TipoIdentificacion).toBe('NIT');
+    expect(ficha.Tesoreria_NumeroIdentificacion).toBe('900123456');
+    expect(ficha.Tesoreria_DigitoVerificacion).toBe('1');
+    expect(ficha.Tesoreria_NombreRazonSocial).toBe('Proveedor Uno SAS');
+    expect(ficha.Tesoreria_Direccion).toBe('Calle 1');
+    expect(ficha.Tesoreria_Pais).toBe('Colombia');
+    expect(ficha.Tesoreria_Ciudad).toBe('Bogotá');
+  });
+
+  it('exige SWIFT para proveedores del exterior', async () => {
+    const exterior = {
+      ...CUERPO_VALIDO,
+      Pais: 'Estados Unidos',
+      TipoDocumentoProveedor: 'Tax ID',
+      NIT: '12-3456789',
+      Ciudad: 'Miami',
+      Tesoreria_NumeroCuentaBancaria: '1234567890',
+      Tesoreria_NombreBanco: 'Bank of America',
+      Tesoreria_TipoCuentaBancaria: undefined,
+      Departamento: undefined,
+      DV: undefined,
+      archivosSubidos: [
+        { tipo: 'IDENTIFICACION TRIBUTARIA DEL PAIS ORIGEN (EIN, RFC, VAT ID)', nombre: 'tax.pdf', nombreOriginal: 'tax.pdf' },
+        { tipo: 'CERTIFICACION BANCARIA (Con SWIFT / BIC / IBAN)', nombre: 'banco.pdf', nombreOriginal: 'banco.pdf' },
+        { tipo: 'CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL O EQUIVALENTE AL PAIS', nombre: 'existencia.pdf', nombreOriginal: 'existencia.pdf' },
+        { tipo: 'COPIA DEL PASAPORTE DEL REPRESENTANTE LEGAL', nombre: 'pasaporte.pdf', nombreOriginal: 'pasaporte.pdf' },
+        { tipo: 'ESTADOS FINANCIEROS', nombre: 'eeff.pdf', nombreOriginal: 'eeff.pdf' }
+      ]
+    };
+
+    const r = await request(app)
+      .post('/api/proveedor/registro/completar-registro-carga-directa/token-valido-12345678901234567890')
+      .send(exterior);
+
+    expect(r.status).toBe(400);
+    expect(r.body.msg).toContain('SWIFT');
+    expect(fichasGuardadas).toHaveLength(0);
+  });
+
+  it('acepta un proveedor del exterior con SWIFT y sin ABA', async () => {
+    const exterior = {
+      ...CUERPO_VALIDO,
+      Pais: 'Estados Unidos',
+      TipoDocumentoProveedor: 'Tax ID',
+      NIT: '12-3456789',
+      Ciudad: 'Miami',
+      Tesoreria_NumeroCuentaBancaria: '1234567890',
+      Tesoreria_NombreBanco: 'Bank of America',
+      Tesoreria_CodigoSwift: 'BOFAUS3N',
+      Tesoreria_TipoCuentaBancaria: undefined,
+      Departamento: undefined,
+      DV: undefined,
+      archivosSubidos: [
+        { tipo: 'IDENTIFICACION TRIBUTARIA DEL PAIS ORIGEN (EIN, RFC, VAT ID)', nombre: 'tax.pdf', nombreOriginal: 'tax.pdf' },
+        { tipo: 'CERTIFICACION BANCARIA (Con SWIFT / BIC / IBAN)', nombre: 'banco.pdf', nombreOriginal: 'banco.pdf' },
+        { tipo: 'CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL O EQUIVALENTE AL PAIS', nombre: 'existencia.pdf', nombreOriginal: 'existencia.pdf' },
+        { tipo: 'COPIA DEL PASAPORTE DEL REPRESENTANTE LEGAL', nombre: 'pasaporte.pdf', nombreOriginal: 'pasaporte.pdf' },
+        { tipo: 'ESTADOS FINANCIEROS', nombre: 'eeff.pdf', nombreOriginal: 'eeff.pdf' }
+      ]
+    };
+
+    const r = await request(app)
+      .post('/api/proveedor/registro/completar-registro-carga-directa/token-valido-12345678901234567890')
+      .send(exterior);
+
+    expect(r.status).toBe(200);
+    expect(fichasGuardadas).toHaveLength(1);
+    expect(fichasGuardadas[0].Tesoreria_CodigoSwift).toBe('BOFAUS3N');
+    expect(fichasGuardadas[0].Tesoreria_CodigoABA).toBeNull();
+    expect(fichasGuardadas[0].Departamento).toBeNull();
+    expect(fichasGuardadas[0].DV).toBeNull();
+  });
+
+  it('acepta Bogotá sin punto final y pasaporte alfanumérico sin DV en Colombia', async () => {
+    const cuerpo = {
+      ...CUERPO_VALIDO,
+      TipoDocumentoProveedor: 'Pasaporte',
+      NIT: 'AB12345',
+      DV: undefined,
+      Departamento: 'Bogotá D.C'
+    };
+
+    const r = await request(app)
+      .post('/api/proveedor/registro/completar-registro-carga-directa/token-valido-12345678901234567890')
+      .send(cuerpo);
+
+    expect(r.status).toBe(200);
+    expect(fichasGuardadas).toHaveLength(1);
+    const ficha = fichasGuardadas[0];
+    expect(ficha.TipoDocumentoProveedor).toBe('Pasaporte');
+    expect(ficha.NIT).toBe('AB12345');
+    expect(ficha.DV).toBeNull();
+    expect(ficha.Departamento).toBe('Bogotá D.C.');
+    expect(ficha.Tesoreria_TipoIdentificacion).toBe('Pasaporte');
+    expect(ficha.Tesoreria_NumeroIdentificacion).toBe('AB12345');
+    expect(ficha.Tesoreria_DigitoVerificacion).toBeNull();
   });
 });
