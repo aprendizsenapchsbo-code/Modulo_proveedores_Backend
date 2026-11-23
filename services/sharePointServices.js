@@ -520,20 +520,54 @@ class SharePointService {
         return filtrados;
     }
 
-    async getProveedoresParaActualizacionAnual() {
+    async getProveedoresParaActualizacionAnual(opciones = {}) {
+        const {
+            anioCampana = new Date().getFullYear(),
+            fechaReferencia = new Date(),
+            incluirMotivos = false
+        } = opciones;
+
         // Obtener todos los proveedores
         const todos = await this.searchSuppliers({});  // sin filtros, trae todos
-        const anioActual = new Date().getFullYear().toString();
+        const anioCampanaStr = String(anioCampana);
+        const anioReferencia = fechaReferencia instanceof Date ? fechaReferencia.getFullYear() : new Date(fechaReferencia).getFullYear();
 
-        // Filtra solo los que deben recibir la actualización anual
-        return todos.filter(p => {
-            // Solo proveedores con estado válido (Registrado o Actualizado)
-            const estado = (p.estadoProveedor || '').toLowerCase();
-            if (estado !== 'registrado' && estado !== 'actualizado') return false;
-            // Si ya tienen una solicitud pendiente para este año, no se incluyen
-            if (p.anioActualizacionPendiente === anioActual) return false;
-            return true;
-        });
+        const elegibles = [];
+        const excluidos = [];
+
+        for (const p of todos) {
+            const razonSocial = p?.RazonSocial || 'Sin razón social';
+            const estado = String(p?.estadoProveedor || '').trim().toLowerCase();
+            const aprobado = estado === 'registrado' || estado === 'actualizado';
+
+            if (!aprobado) {
+                if (incluirMotivos) excluidos.push({ razonSocial, motivo: 'No está aprobado (solo Registrado/Actualizado)' });
+                continue;
+            }
+
+            if (String(p?.anio_ultima_notificacion_actualizacion || '') === anioCampanaStr) {
+                if (incluirMotivos) excluidos.push({ razonSocial, motivo: `Ya recibió notificación de actualización en ${anioCampanaStr}` });
+                continue;
+            }
+
+            // Excepción: si se aprobó por primera vez en el mismo año calendario actual/campaña, no enviar ese año.
+            const fechaAprobacionRaw = p?.fechaAprobacion;
+            if (fechaAprobacionRaw) {
+                const fechaAprobacion = new Date(fechaAprobacionRaw);
+                if (!Number.isNaN(fechaAprobacion.getTime()) && fechaAprobacion.getFullYear() === anioReferencia) {
+                    if (incluirMotivos) excluidos.push({ razonSocial, motivo: `Aprobado por primera vez en ${anioReferencia}; aplica desde la próxima campaña de abril` });
+                    continue;
+                }
+            }
+
+            if (incluirMotivos) {
+                elegibles.push({ ...p, __motivoElegible: 'Aprobado, sin notificación en el año de campaña y no aprobado en el mismo año calendario' });
+            } else {
+                elegibles.push(p);
+            }
+        }
+
+        return incluirMotivos ? { elegibles, excluidos, totalEvaluados: todos.length } : elegibles;
     }
     
     // Obtener un proveedor por su Razón Social (buscando la carpeta que coincida)
@@ -691,6 +725,37 @@ class SharePointService {
         }
         console.log('Token no encontrado');
         return null;
+    }
+
+    async validarTokenActualizacion(token) {
+        const resultado = await this.getAllSuppliersParallel();
+        const todosProveedores = Array.isArray(resultado) ? resultado : (resultado.data || []);
+
+        const found = todosProveedores.find(s => s.tokenActualizacion === token);
+
+        if (!found) {
+            return {
+                valido: false,
+                motivo: 'invalido_o_usado',
+                mensaje: 'El enlace de actualización es inválido, ya fue utilizado o ha expirado. Los enlaces de actualización son válidos por 15 días.'
+            };
+        }
+
+        if (found.tokenActualizacionExpiracion && new Date(found.tokenActualizacionExpiracion) < new Date()) {
+            return {
+                valido: false,
+                proveedor: found,
+                motivo: 'expirado',
+                mensaje: 'El enlace de actualización ha expirado. Los enlaces de actualización son válidos por 15 días calendario desde su envío.'
+            };
+        }
+
+        return {
+            valido: true,
+            proveedor: found,
+            motivo: 'valido',
+            mensaje: 'Token válido'
+        };
     }
 
     async getSupplierByEmail(email) {

@@ -1,7 +1,7 @@
 import sharePointService from '../services/sharePointServices.js';
 import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEmpresa, enviarCorreoAprobacion, enviarCorreoAprobacionActualizacion, enviarCorreoRechazar } from "../services/emailService.js";
 import { buffer } from 'stream/consumers';
-import { obtenerExpresion, cambiarExpresion } from '../tareas/actualizacionMasiva.js';
+import { obtenerExpresion, cambiarExpresion, ejecutarActualizacionAnualCampana } from '../tareas/actualizacionMasiva.js';
 import { ejecutarAlertasDebidaDiligencia } from '../tareas/alertaDebidaDiligencia.js';
 import { responderError } from '../utils/errorResponse.js';
 import { validarArchivoMulter, esNombrePdfValido, esBufferPdfReal, contieneContenidoActivo } from '../utils/validacionArchivo.js';
@@ -836,6 +836,32 @@ const httpProveedor = {
         }
     },
 
+    probarActualizacionAnualCampana: async (req, res) => {
+        try {
+            if (process.env.NODE_ENV === 'production') {
+                return res.status(403).json({
+                    success: false,
+                    msg: 'Endpoint de prueba no disponible en producción'
+                });
+            }
+
+            const resumen = await ejecutarActualizacionAnualCampana({
+                simularAbril: true,
+                enviarCorreos: false,
+                fechaReferencia: new Date(),
+                usuarioEjecucion: req.usuario?.email || req.usuario?.nombre || 'dev-manual'
+            });
+
+            return res.status(200).json({
+                success: true,
+                msg: 'Ejecución de campaña anual de actualización simulada (abril, sin envío de correos)',
+                data: resumen
+            });
+        } catch (error) {
+            return responderError(res, error, { msg: 'Error al ejecutar la prueba de la campaña anual de actualización' });
+        }
+    },
+
     getProveedorId: async (req, res) => {
         try {
             const { razonSocial } = req.params; // Se espera que el id sea el la Razón Social
@@ -1050,16 +1076,27 @@ const httpProveedor = {
         try {
             const { token } = req.params;
 
-            const proveedor = await sharePointService.getSupplierByUpdateToken(token);
-            if (!proveedor) {
+            const resultado = typeof sharePointService.validarTokenActualizacion === 'function'
+                ? await sharePointService.validarTokenActualizacion(token)
+                : (() => null)();
+            const resultadoToken = resultado || await (async () => {
+                const p = await sharePointService.getSupplierByUpdateToken(token);
+                return p
+                    ? { valido: true, proveedor: p, motivo: 'valido', mensaje: 'Token válido' }
+                    : { valido: false, motivo: 'invalido_o_usado', mensaje: 'El enlace de actualización es inválido, ya fue utilizado o ha expirado. Los enlaces de actualización son válidos por 15 días calendario desde su envío.' };
+            })();
+
+            if (!resultadoToken.valido) {
                 return res.status(404).json({
                     success: false,
-                    msg: 'Token de actualización inválido o expirado'
+                    motivo: resultadoToken.motivo,
+                    msg: resultadoToken.mensaje
                 });
             }
+
             res.json({
                 success: true,
-                data: proveedor
+                data: resultadoToken.proveedor
             })
         } catch (error) {
             // VULN-013: sin filtrar el detalle interno al cliente.
@@ -1724,13 +1761,22 @@ const httpProveedor = {
             }
 
             // Buscar proveedor por token de actualización
-            const proveedor = await sharePointService.getSupplierByUpdateToken(token);
-            if (!proveedor) {
+            const resultadoToken = typeof sharePointService.validarTokenActualizacion === 'function'
+                ? await sharePointService.validarTokenActualizacion(token)
+                : await (async () => {
+                    const p = await sharePointService.getSupplierByUpdateToken(token);
+                    return p
+                        ? { valido: true, proveedor: p, motivo: 'valido', mensaje: 'Token válido' }
+                        : { valido: false, motivo: 'invalido_o_usado', mensaje: 'El enlace de actualización es inválido, ya fue utilizado o ha expirado. Los enlaces de actualización son válidos por 15 días calendario desde su envío.' };
+                })();
+            if (!resultadoToken.valido) {
                 return res.status(404).json({
                     success: false,
-                    msg: "Enlace inválido o expirado"
+                    motivo: resultadoToken.motivo,
+                    msg: resultadoToken.mensaje
                 });
             }
+            const proveedor = resultadoToken.proveedor;
             const anioObjetivo = proveedor.anioActualizacionPendiente || new Date().getFullYear().toString();
 
             const existingDocs = proveedor.Documentos || [];

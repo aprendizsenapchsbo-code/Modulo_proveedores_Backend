@@ -35,6 +35,7 @@ routes.put("/inactivar-proveedor/:razonSocial", validarJWT, esAdmin, httpProveed
 // Rutas de node-cron y administración (solo administradores)
 routes.get('/admin/seguimiento', validarJWT, esAdmin, httpProveedor.getSeguimientoProveedores)
 routes.post('/admin/probar-alerta-debida-diligencia', validarJWT, esAdmin, httpProveedor.probarAlertaDebidaDiligencia)
+routes.post('/admin/probar-actualizacion-anual', validarJWT, esAdmin, httpProveedor.probarActualizacionAnualCampana)
 routes.get('/admin/cron-config', validarJWT, esAdmin, httpProveedor.obtenerConfiguracionCron)
 routes.put('/admin/cron-config', validarJWT, esAdmin, httpProveedor.actualizarConfiguracionCron)
 
