@@ -15,6 +15,7 @@ import {
     normalizarDepartamento
 } from '../utils/catalogos.js';
 import { normalizarRol, ROLES } from '../middlewares/validar-jwt.js';
+import { generarReporteVariablesAuditoriaXlsx, obtenerNombreReporteVariablesAuditoria } from '../utils/reporteVariablesAuditoria.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -633,6 +634,23 @@ const httpProveedor = {
                 return res.status(400).json({ success: false, msg: error.message });
             }
             return responderError(res, error, { status: 400, msg: 'No se pudo actualizar la configuración' });
+        }
+    },
+
+    reporteVariablesAuditoria: async (req, res) => {
+        try {
+            if (normalizarRol(req.usuario?.rol) !== ROLES.ADMINISTRADORES) {
+                return res.status(403).json({ success: false, msg: 'No autorizado' });
+            }
+
+            const buffer = await generarReporteVariablesAuditoriaXlsx();
+            const filename = obtenerNombreReporteVariablesAuditoria();
+
+            res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+            return res.status(200).send(Buffer.from(buffer));
+        } catch (error) {
+            return responderError(res, error, { msg: 'Error al generar el reporte de variables de auditoría' });
         }
     },
 
@@ -1361,6 +1379,7 @@ const httpProveedor = {
                 // Req. 2 y 3
                 'TipoEmpresa', 'BeneficiarioFinal',
                 'RetencionRenta', 'TarifaRenta',
+                'ResponsableIVA',
                 'RetencionIVA', 'TarifaIVA',
                 'RetencionICA', 'TarifaICA',
                 'TieneAccionistas5', 'AccionistasSocios',
@@ -1728,13 +1747,13 @@ const httpProveedor = {
             const nuevoNit = datosActualizar.RazonSocial || razonSocialLimpia;
             const proveedorActualizado = await sharePointService.getSupplierByRazonSocial(nuevoNit);
 
-            if (updateData.estadoProveedor === 'Registrado') {
+            /* if (updateData.estadoProveedor === 'Registrado') {
                 try {
                     await enviarCorreoAprobacion(proveedorActualizado)
                 } catch (correoError) {
                     console.error('Error al enviar correo de aprobación:', correoError);
                 }
-            }
+            } */
 
             invalidarCacheResumen();
             res.status(200).json({

@@ -58,7 +58,7 @@ vi.mock('../services/sharePointServices.js', () => ({
 vi.mock('../services/usersServices.js', () => ({
   default: {
     getUserByEmail: vi.fn(async (email) => {
-      if (email === 'usuario@example.test') return { email, nombre: 'Usuario', rol: 'usuario' };
+      if (email === 'consulta@example.test') return { email, nombre: 'Consulta', rol: 'consulta' };
       if (email === 'admin@example.test') return { email, nombre: 'Admin', rol: 'admin' };
       return null;
     }),
@@ -110,7 +110,7 @@ describe('VULN-002: descarga de documentos', () => {
   });
 
   it('responde 200 con sesión y sirve como adjunto con nosniff', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app).get(RUTA).set('x-token', token);
     expect(response.status).toBe(200);
     expect(response.headers['content-disposition']).toMatch(/^attachment/);
@@ -119,7 +119,7 @@ describe('VULN-002: descarga de documentos', () => {
   });
 
   it('responde 404 si el documento no pertenece a la lista del proveedor', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app)
       .get('/api/proveedor/Proveedor%20Uno%20SAS/documentos/otro-documento.pdf')
       .set('x-token', token);
@@ -127,7 +127,7 @@ describe('VULN-002: descarga de documentos', () => {
   });
 
   it('responde 404 si el proveedor no existe', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app)
       .get('/api/proveedor/No%20Existe/documentos/20250101-0-rut.pdf')
       .set('x-token', token);
@@ -135,7 +135,7 @@ describe('VULN-002: descarga de documentos', () => {
   });
 
   it('rechaza traversal con ../ y %2e%2e', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     for (const ruta of [
       '/api/proveedor/Proveedor%20Uno%20SAS/documentos/..%2Fsecret.pdf',
       '/api/proveedor/Proveedor%20Uno%20SAS/documentos/%2e%2e%2fsecret.pdf',

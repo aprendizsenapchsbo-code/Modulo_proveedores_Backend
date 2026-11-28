@@ -126,11 +126,11 @@ const httpUser = {
                 });
             }
 
-            const {nombre, email, rol = ROLES.USUARIO} = req.body;
+            const {nombre, email, rol = ROLES.CONSULTA} = req.body;
 
-            // validar roles (4 roles + compatibilidad legado admin)
+            // validar roles (3 roles + compatibilidad legado admin)
             const rolNormalizado = normalizarRol(rol);
-            const rolFinal = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.USUARIO;
+            const rolFinal = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
 
             if (!nombre || !email) {
                 return res.status(400).json({
@@ -341,7 +341,7 @@ const httpUser = {
             }
             if (esAdmin && datosActualizar.rol !== undefined) {
                 const rolNormalizado = normalizarRol(datosActualizar.rol);
-                datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.USUARIO;
+                datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
             }
 
             console.log('Actualizando usuario:');

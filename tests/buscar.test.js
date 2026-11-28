@@ -66,8 +66,8 @@ vi.mock('../services/sharePointServices.js', () => ({
 vi.mock('../services/usersServices.js', () => ({
   default: {
     getUserByEmail: vi.fn(async (email) => {
-      if (email === 'usuario@example.test') {
-        return { email: 'usuario@example.test', nombre: 'Usuario', rol: 'usuario' };
+      if (email === 'consulta@example.test') {
+        return { email: 'consulta@example.test', nombre: 'Consulta', rol: 'consulta' };
       }
       if (email === 'admin@example.test') {
         return { email: 'admin@example.test', nombre: 'Admin', rol: 'admin' };
@@ -129,7 +129,7 @@ describe('VULN-001: GET /api/proveedor/buscar', () => {
   });
 
   it('responde 200 con un usuario autenticado sin rol admin (validarJWT sin esAdmin)', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app)
       .get('/api/proveedor/buscar')
       .set('x-token', token);
@@ -140,7 +140,7 @@ describe('VULN-001: GET /api/proveedor/buscar', () => {
   });
 
   it('nunca devuelve tokens ni expiraciones de enlaces internos', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app)
       .get('/api/proveedor/buscar')
       .set('x-token', token);
@@ -158,7 +158,7 @@ describe('VULN-001: GET /api/proveedor/buscar', () => {
   });
 
   it('sin limit, mantiene el formato actual (lista completa filtrada)', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
     const response = await request(app)
       .get('/api/proveedor/buscar?search=Proveedor')
       .set('x-token', token);
@@ -172,7 +172,7 @@ describe('VULN-001: GET /api/proveedor/buscar', () => {
   });
 
   it('con limit, pagina con máximo 200 y devuelve hasMore/nextSkipToken', async () => {
-    const token = firmarToken('usuario@example.test', 'usuario');
+    const token = firmarToken('consulta@example.test', 'consulta');
 
     const primera = await request(app)
       .get('/api/proveedor/buscar?limit=2')

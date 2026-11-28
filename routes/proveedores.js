@@ -10,10 +10,10 @@ const routes = Router();
 routes.get("/", validarJWT, puedeConsultarProveedores, httpProveedor.getProveedores)
 routes.get('/buscar', limiteBusqueda, validarJWT, puedeConsultarProveedores, httpProveedor.buscarProveedores);
 routes.get('/resumen', validarJWT, puedeConsultarProveedores, httpProveedor.getResumen);
+routes.get("/verificar-token/:token", limiteToken, httpProveedor.verificarToken)
 routes.get("/actualizacion/:token", limiteToken, httpProveedor.getProveedorByUpdateToken)
 routes.get("/:razonSocial", validarJWT, puedeConsultarProveedores, httpProveedor.getProveedorId)
 routes.get("/:razonSocial/documentos/:nombre", validarJWT, puedeConsultarProveedores, httpProveedor.obtenerDocumentos)
-routes.get("/verificar-token/:token", limiteToken, httpProveedor.verificarToken)
 
 // Rutas Post
 routes.post("/registro", validarJWT, esAdmin, httpProveedor.registroProveedor)
@@ -34,6 +34,7 @@ routes.put("/inactivar-proveedor/:razonSocial", validarJWT, esAdmin, httpProveed
 
 // Rutas de node-cron y administración (solo administradores)
 routes.get('/admin/seguimiento', validarJWT, esAdmin, httpProveedor.getSeguimientoProveedores)
+routes.get('/admin/reporte-variables-auditoria', validarJWT, esAdmin, httpProveedor.reporteVariablesAuditoria)
 routes.post('/admin/probar-alerta-debida-diligencia', validarJWT, esAdmin, httpProveedor.probarAlertaDebidaDiligencia)
 routes.post('/admin/probar-actualizacion-anual', validarJWT, esAdmin, httpProveedor.probarActualizacionAnualCampana)
 routes.get('/admin/cron-config', validarJWT, esAdmin, httpProveedor.obtenerConfiguracionCron)

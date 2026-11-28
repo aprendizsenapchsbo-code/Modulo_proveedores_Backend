@@ -43,8 +43,8 @@ vi.mock('../services/usersServices.js', () => ({
       if (email === 'admin@example.test') {
         return { email, nombre: 'Admin', rol: 'admin', activo: true, requiereActivacion: false };
       }
-      if (email === 'usuario@example.test') {
-        return { email, nombre: 'Usuario', rol: 'usuario', activo: true, requiereActivacion: false };
+      if (email === 'consulta@example.test') {
+        return { email, nombre: 'Consulta', rol: 'consulta', activo: true, requiereActivacion: false };
       }
       return null;
     }),
@@ -78,7 +78,7 @@ let app;
 
 function firmar(email) {
   return jwt.sign(
-    { _id: email, email, nombre: 'Prueba', rol: 'usuario' },
+    { _id: email, email, nombre: 'Prueba', rol: 'consulta' },
     process.env.JWT_SECRET,
     { algorithm: 'HS256', issuer: 'modulo-proveedores', audience: 'modulo-proveedores-web', expiresIn: '1h' }
   );
@@ -108,7 +108,7 @@ describe('FE-003: /resumen según rol', () => {
   it('no admin recibe totales pero no la lista (aunque el caché sea de admin)', async () => {
     const r = await request(app)
       .get('/api/proveedor/resumen')
-      .set('x-token', firmar('usuario@example.test'));
+      .set('x-token', firmar('consulta@example.test'));
 
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(2);

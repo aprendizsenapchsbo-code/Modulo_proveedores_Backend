@@ -11,11 +11,11 @@ class SharePointService {
         this.basePath = process.env.SHAREPOINT_DOCUMENTOS_FOLDER; // Carpeta raiz
         this.suppliersFolder = 'Proveedores' // Subcarpeta para proveedores
         this.suppliersCacheTtlMs = 45 * 1000; // TTL corto para acelerar dashboard/búsquedas
-        this._suppliersCache = { data: null, ts: 0 };
+        this._suppliersCache = { data: null, ts: 0, byEmail: null };
     }
 
     invalidateSuppliersCache() {
-        this._suppliersCache = { data: null, ts: 0 };
+        this._suppliersCache = { data: null, ts: 0, byEmail: null };
     }
 
     async getAllSuppliersCached({ force = false } = {}) {
@@ -32,7 +32,15 @@ class SharePointService {
             skipToken = resultado.nextSkipToken;
         } while (skipToken);
 
-        this._suppliersCache = { data: todos, ts: Date.now() };
+        const byEmail = new Map();
+        for (const proveedor of todos) {
+            const email = String(proveedor?.CorreoElectronico || '').trim().toLowerCase();
+            if (email && !byEmail.has(email)) {
+                byEmail.set(email, proveedor);
+            }
+        }
+
+        this._suppliersCache = { data: todos, ts: Date.now(), byEmail };
         return todos;
     }
 
@@ -759,20 +767,22 @@ class SharePointService {
     }
 
     async getSupplierByEmail(email) {
-        const normalizedEmail = email.toLowerCase();
-        console.log(`Buscando email: ${normalizedEmail}`)
-        const resultado = await this.getAllSuppliers();
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!normalizedEmail) return null;
 
-        const all = Array.isArray(resultado) ? resultado : (resultado.data || []);
-        console.log('Proveedores encontrados:', all.length);
-
-        const found = all.find(e =>  e.CorreoElectronico?.toLowerCase() === normalizedEmail );
-        if (!found) {
-            console.log('Email no encontrado entre todos los proveedores');
-        } else {
-            console.log('Email encontrado');
+        const ahora = Date.now();
+        const cacheVigente = this._suppliersCache.data && (ahora - this._suppliersCache.ts) < this.suppliersCacheTtlMs;
+        if (cacheVigente && this._suppliersCache.byEmail instanceof Map) {
+            return this._suppliersCache.byEmail.get(normalizedEmail) || null;
         }
-        return found;
+
+        const all = await this.getAllSuppliersCached();
+        const byEmail = this._suppliersCache.byEmail;
+        if (byEmail instanceof Map) {
+            return byEmail.get(normalizedEmail) || null;
+        }
+
+        return all.find(e => String(e?.CorreoElectronico || '').trim().toLowerCase() === normalizedEmail) || null;
     }
 
     async updateSupplier(razonSocial, updateData, files = null, anio = null) {

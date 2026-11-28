@@ -70,8 +70,7 @@ export const validarJWT = async (req, res, next) => {
 export const ROLES = {
     ADMINISTRADORES: 'administradores',
     OFICIAL_CUMPLIMIENTO: 'oficial_cumplimiento',
-    CONSULTA: 'consulta',
-    USUARIO: 'usuario'
+    CONSULTA: 'consulta'
 };
 
 export const ROLES_VALIDOS = Object.values(ROLES);
@@ -81,8 +80,8 @@ export function normalizarRol(rol) {
     if (r === 'admin' || r === 'administrador' || r === 'administradores') return ROLES.ADMINISTRADORES;
     if (r === 'oficial_cumplimiento' || r === 'oficial cumplimiento' || r === 'oficialcumplimiento') return ROLES.OFICIAL_CUMPLIMIENTO;
     if (r === 'consulta') return ROLES.CONSULTA;
-    if (r === 'usuario' || r === 'user') return ROLES.USUARIO;
-    return r || ROLES.USUARIO;
+    if (r === 'usuario' || r === 'user') return ROLES.CONSULTA;
+    return r || ROLES.CONSULTA;
 }
 
 export function tieneRol(req, ...rolesPermitidos) {
@@ -113,13 +112,12 @@ export const puedeAprobarRegistros = requiereRoles(ROLES.ADMINISTRADORES, ROLES.
 export const puedeConsultarProveedores = requiereRoles(
     ROLES.ADMINISTRADORES,
     ROLES.OFICIAL_CUMPLIMIENTO,
-    ROLES.CONSULTA,
-    ROLES.USUARIO
+    ROLES.CONSULTA
 );
 
 export const bloquearSoloLectura = (req, res, next) => {
     const rol = normalizarRol(req.usuario?.rol);
-    if (rol === ROLES.CONSULTA || rol === ROLES.USUARIO) {
+    if (rol === ROLES.CONSULTA) {
         return res.status(403).json({
             success: false,
             msg: 'Acceso denegado - tu rol es de solo lectura'
