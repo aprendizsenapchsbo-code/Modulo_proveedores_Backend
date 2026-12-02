@@ -15,7 +15,7 @@ import {
     normalizarDepartamento
 } from '../utils/catalogos.js';
 import { normalizarRol, ROLES } from '../middlewares/validar-jwt.js';
-import { generarReporteVariablesAuditoriaXlsx, obtenerNombreReporteVariablesAuditoria } from '../utils/reporteVariablesAuditoria.js';
+import { generarReporteProveedoresXlsx, obtenerNombreReporteProveedores } from '../utils/reporteVariablesAuditoria.js'
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -98,7 +98,9 @@ const ETIQUETAS_CAMPOS = {
     Departamento: 'Departamento',
     Ciudad: 'Ciudad',
     Telefono: 'Teléfono',
-    PersonaContactoContable: 'Persona de contacto contable',
+    PersonaContactoContable: 'Nombre de la persona contable',
+    PersonaContactoContableTelefono: 'Teléfono de la persona contable',
+    PersonaContactoContableCorreo: 'Correo electrónico de la persona contable',
     CuentaContablePorPagar: 'Cuenta contable por pagar',
     CuentaContablePorCobrar: 'Cuenta contable por cobrar',
     CuentaContablePorAnticipos: 'Cuenta contable por anticipos',
@@ -290,6 +292,8 @@ function normalizarDatosProveedor(datos = {}) {
         Ciudad: limpiarTexto(datos.Ciudad),
         Telefono: limpiarTexto(datos.Telefono),
         PersonaContactoContable: limpiarTexto(datos.PersonaContactoContable),
+        PersonaContactoContableTelefono: limpiarTexto(datos.PersonaContactoContableTelefono),
+        PersonaContactoContableCorreo: limpiarTexto(datos.PersonaContactoContableCorreo),
         CuentaContablePorPagar: limpiarTexto(datos.CuentaContablePorPagar),
         CuentaContablePorCobrar: limpiarTexto(datos.CuentaContablePorCobrar),
         CuentaContablePorAnticipos: limpiarTexto(datos.CuentaContablePorAnticipos),
@@ -361,7 +365,7 @@ function validarDatosProveedor(datos, opciones = {}) {
     [
         'Pais', 'TipoContribuyente', 'TipoDocumentoProveedor', 'NIT',
         'RazonSocial', 'NombreComercial', 'DireccionNotificacion', 'Ciudad',
-        'Telefono', 'PersonaContactoContable',
+        'Telefono', 'PersonaContactoContable', 'PersonaContactoContableTelefono', 'PersonaContactoContableCorreo',
         'ActividadEconomicaCIIU', 'Tesoreria_NumeroCuentaBancaria',
         'Tesoreria_NombreBanco'
     ].forEach(exigir);
@@ -445,7 +449,23 @@ function validarDatosProveedor(datos, opciones = {}) {
     }
 
     if (datos.PersonaContactoContable.length > 120) {
-        return { ok: false, msg: 'La persona de contacto contable es demasiado larga' };
+        return { ok: false, msg: 'El nombre de la persona contable es demasiado largo' };
+    }
+
+    if (datos.PersonaContactoContableTelefono.length > 40) {
+        return { ok: false, msg: 'El teléfono de la persona contable es demasiado largo' };
+    }
+
+    if (!/^[0-9+\-\s()]{7,20}$/.test(datos.PersonaContactoContableTelefono)) {
+        return { ok: false, msg: 'El teléfono de la persona contable no tiene un formato válido' };
+    }
+
+    if (datos.PersonaContactoContableCorreo.length > 120) {
+        return { ok: false, msg: 'El correo de la persona contable es demasiado largo' };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.PersonaContactoContableCorreo)) {
+        return { ok: false, msg: 'El correo de la persona contable no tiene un formato válido' };
     }
 
     if (!/^\d{4}$/.test(datos.ActividadEconomicaCIIU)) {
@@ -637,20 +657,24 @@ const httpProveedor = {
         }
     },
 
-    reporteVariablesAuditoria: async (req, res) => {
+    reporteProveedoresAuditoria: async (req, res) => {
         try {
             if (normalizarRol(req.usuario?.rol) !== ROLES.ADMINISTRADORES) {
                 return res.status(403).json({ success: false, msg: 'No autorizado' });
             }
 
-            const buffer = await generarReporteVariablesAuditoriaXlsx();
-            const filename = obtenerNombreReporteVariablesAuditoria();
+            // Trae todos los proveedores desde caché/SharePoint.
+            // getAllSuppliersCached() devuelve un arreglo con todos los proveedores
+            const proveedores = await sharePointService.getAllSuppliersCached();
+
+            const buffer = await generarReporteProveedoresXlsx(proveedores || []);
+            const filename = obtenerNombreReporteProveedores();
 
             res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
             res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
             return res.status(200).send(Buffer.from(buffer));
         } catch (error) {
-            return responderError(res, error, { msg: 'Error al generar el reporte de variables de auditoría' });
+            return responderError(res, error, { msg: 'Error al generar el reporte de proveedores' });
         }
     },
 
@@ -1245,11 +1269,11 @@ const httpProveedor = {
                     continue;
                 }
 
-                const esInvitacion = (proveedor.estado && proveedor.estado.toLowerCase() === 'Invitación_enviada') ||
+                const esInvitacion = (proveedor.estado === 'Invitación_enviada') ||
                     (proveedor.estadoProveedor && proveedor.estadoProveedor.toLowerCase() === 'Invitacion enviada');
 
                 const esActualizacion = proveedor.estadoProveedor &&
-                    (proveedor.estadoProveedor.toLowerCase() === 'Pendiente Actualización' ||
+                    (proveedor.estadoProveedor === 'Pendiente Actualización' ||
                         proveedor.estadoProveedor.toLowerCase() === 'pendiente actualizacion');
 
                 if (!esInvitacion && !esActualizacion) {
@@ -1372,7 +1396,7 @@ const httpProveedor = {
                 'CorreoElectronicoResponsable',
                 'TipoContribuyente', 'TipoProveedor', 'OtroTipoProveedor',
                 'TipoDocumentoProveedor', 'NombreComercial', 'Departamento',
-                'PersonaContactoContable',
+                'PersonaContactoContable', 'PersonaContactoContableTelefono', 'PersonaContactoContableCorreo',
                 'ActividadEconomicaCIIU',
                 'Tesoreria_NumeroCuentaBancaria', 'Tesoreria_TipoCuentaBancaria',
                 'Tesoreria_NombreBanco', 'Tesoreria_CodigoSwift', 'Tesoreria_CodigoABA',
@@ -2247,26 +2271,36 @@ const httpProveedor = {
                 msg: "Error al actualizar el estado"
             });
         }
-    }
+    },
 
-    /* eliminarProveedor: async (req, res) => {
+    eliminarProveedor: async (req, res) => {
         try {
-            const { razonSocial } = req.params;
+            if (normalizarRol(req.usuario?.rol) !== ROLES.ADMINISTRADORES) {
+                return res.status(403).json({ success: false, msg: 'No tienes permisos para esta acción' });
+            }
 
-            await sharePointService.deleteSupplier(razonSocial.trim());
+            const razonSocial = String(req.params.razonSocial || '').trim();
+            if (!razonSocial) {
+                return res.status(400).json({ success: false, msg: 'La razón social es obligatoria' });
+            }
 
-            res.status(200).json({
+            const proveedor = await sharePointService.getSupplierByRazonSocial(razonSocial);
+            if (!proveedor) {   
+                return res.status(404).json({ success: false, msg: 'Proveedor no encontrado' });
+            }
+
+            await sharePointService.deleteSupplierBaseFolder(razonSocial);
+            invalidarCacheResumen();
+
+            console.log(`Proveedor eliminado por admin: ${razonSocial}`);
+            return res.status(200).json({
                 success: true,
-                msg: "Proveedor eliminado exitosamente"
+                msg: 'Proveedor eliminado exitosamente'
             });
         } catch (error) {
-            console.error('Error al eliminar el proveedor:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al eliminar el proveedor"
-            });
+            return responderError(res, error, { msg: 'Error al eliminar el proveedor' });
         }
-    } */
+    }
 }
 
 export default httpProveedor;

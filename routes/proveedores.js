@@ -30,11 +30,11 @@ routes.put("/:RazonSocial", validarJWT, esAdmin, upload.array('documentos', 10),
 routes.put("/inactivar-proveedor/:razonSocial", validarJWT, esAdmin, httpProveedor.inactivarProveedor)
 
 // Rutas Delete
-// routes.delete("/:razonSocial", validarJWT, esAdmin, httpProveedor.eliminarProveedor)
+routes.delete("/:razonSocial", validarJWT, esAdmin, httpProveedor.eliminarProveedor)
 
 // Rutas de node-cron y administración (solo administradores)
 routes.get('/admin/seguimiento', validarJWT, esAdmin, httpProveedor.getSeguimientoProveedores)
-routes.get('/admin/reporte-variables-auditoria', validarJWT, esAdmin, httpProveedor.reporteVariablesAuditoria)
+routes.get('/admin/reporte-proveedores-auditoria', validarJWT, esAdmin, httpProveedor.reporteProveedoresAuditoria)
 routes.post('/admin/probar-alerta-debida-diligencia', validarJWT, esAdmin, httpProveedor.probarAlertaDebidaDiligencia)
 routes.post('/admin/probar-actualizacion-anual', validarJWT, esAdmin, httpProveedor.probarActualizacionAnualCampana)
 routes.get('/admin/cron-config', validarJWT, esAdmin, httpProveedor.obtenerConfiguracionCron)

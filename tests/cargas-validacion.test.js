@@ -36,6 +36,8 @@ vi.mock('../services/sharePointServices.js', () => ({
       Ciudad: 'Bogotá',
       Telefono: '5550001',
       PersonaContactoContable: 'Carlos Contable',
+      PersonaContactoContableTelefono: '3001234567',
+      PersonaContactoContableCorreo: 'contable@example.test',
       CuentaContablePorPagar: '220501',
       CuentaContablePorCobrar: '130501',
       CuentaContablePorAnticipos: '133001',

@@ -1,131 +1,314 @@
-import ExcelJS from 'exceljs';
+import ExcelJs from 'exceljs';
 
-const VARIABLES_PROVEEDOR = [
-  // Identificación / Empresa
-  { seccion: 'Identificación / Empresa', variable: 'RazonSocial', etiqueta: 'Razón social / Nombre completo', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'NombreComercial', etiqueta: 'Nombre comercial', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Opcional' },
-  { seccion: 'Identificación / Empresa', variable: 'TipoContribuyente', etiqueta: 'Tipo de contribuyente', aplicaA: 'Ambos', tipo: 'Lista (Persona Natural / Persona Jurídica)', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'TipoEmpresa', etiqueta: 'Tipo de empresa', aplicaA: 'Persona Jurídica', tipo: 'Lista (Pública / Privada / Mixta)', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Identificación / Empresa', variable: 'TipoProveedor', etiqueta: 'Tipo de proveedor', aplicaA: 'Ambos', tipo: 'Lista / Texto (Otro)', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'Pais', etiqueta: 'País', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'TipoDocumentoProveedor', etiqueta: 'Tipo de documento de identificación', aplicaA: 'Ambos', tipo: 'Lista (depende de país)', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'NIT', etiqueta: 'Número de identificación / NIT', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'DV', etiqueta: 'Dígito de verificación (DV)', aplicaA: 'Ambos', tipo: 'Texto numérico', obligatoriedad: 'Condicional (Colombia + NIT)' },
-  { seccion: 'Identificación / Empresa', variable: 'Departamento', etiqueta: 'Departamento', aplicaA: 'Ambos', tipo: 'Lista (catálogo Colombia)', obligatoriedad: 'Condicional (solo Colombia)' },
-  { seccion: 'Identificación / Empresa', variable: 'Ciudad', etiqueta: 'Ciudad / Municipio', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'Direccion', etiqueta: 'Dirección', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'DireccionNotificacion', etiqueta: 'Dirección de notificación', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Identificación / Empresa', variable: 'ActividadEconomicaCIIU', etiqueta: 'Actividad económica CIIU', aplicaA: 'Ambos', tipo: 'Texto (4 dígitos)', obligatoriedad: 'Obligatorio' },
+// Convertimos las fechas (Date, ISO string, timestamp) a texto legible en Excel.
+function formatearFecha(valor) {
+  if (!valor) return '';
+  const fecha = valor instanceof Date ? valor : new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return String(valor);
+  return fecha.toLocaleString('es-CO', { timeZone: 'America/Bogota' });
+}
 
-  // Contacto / Representante
-  { seccion: 'Contacto / Representante', variable: 'CorreoElectronico', etiqueta: 'Correo electrónico principal', aplicaA: 'Ambos', tipo: 'Correo electrónico', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Contacto / Representante', variable: 'Telefono', etiqueta: 'Teléfono', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Contacto / Representante', variable: 'NombreRepresentante', etiqueta: 'Nombre del representante legal', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Contacto / Representante', variable: 'TipoDocumentoRepresentante', etiqueta: 'Tipo de documento del representante legal', aplicaA: 'Persona Jurídica', tipo: 'Lista', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Contacto / Representante', variable: 'DocumentoRepresentante', etiqueta: 'Documento del representante legal', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Contacto / Representante', variable: 'TelefonoRepresentante', etiqueta: 'Teléfono del representante legal', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Contacto / Representante', variable: 'CorreoElectronicoRepresentante', etiqueta: 'Correo electrónico del representante legal', aplicaA: 'Persona Jurídica', tipo: 'Correo electrónico', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Contacto / Representante', variable: 'PersonaContacto', etiqueta: 'Persona de contacto', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Contacto / Representante', variable: 'TelefonoPersonaContacto', etiqueta: 'Teléfono persona de contacto', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Contacto / Representante', variable: 'CorreoElectronicoResponsable', etiqueta: 'Correo electrónico del responsable', aplicaA: 'Ambos', tipo: 'Correo electrónico', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Contacto / Representante', variable: 'PersonaContactoContable', etiqueta: 'Persona de contacto contable', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
+// Convertimos booleanos/valores varios a texto legible
+function formatearValor(valor) {
+  if (valor === null || valor === undefined) return '';
+  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+  if (Array.isArray(valor)) return valor.length ? JSON.stringify(valor) : '';
+  if (typeof valor === 'object') return JSON.stringify(valor);
+  return String(valor);
+}
 
-  // Información tributaria
-  { seccion: 'Información tributaria', variable: 'BeneficiarioFinal', etiqueta: 'Beneficiario final', aplicaA: 'Ambos', tipo: 'Texto (permite N/A/NA)', obligatoriedad: 'Obligatorio (PJ); visible PN' },
-  { seccion: 'Información tributaria', variable: 'RetencionRenta', etiqueta: 'Aplica retención de renta', aplicaA: 'Ambos', tipo: 'Sí/No', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Información tributaria', variable: 'TarifaRenta', etiqueta: 'Tarifa retención de renta (%)', aplicaA: 'Ambos', tipo: 'Número (0-100)', obligatoriedad: 'Condicional (si RetencionRenta = Sí)' },
-  { seccion: 'Información tributaria', variable: 'RetencionIVA', etiqueta: 'Aplica retención de IVA', aplicaA: 'Ambos', tipo: 'Sí/No', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Información tributaria', variable: 'TarifaIVA', etiqueta: 'Tarifa retención de IVA (%)', aplicaA: 'Ambos', tipo: 'Número (0-100)', obligatoriedad: 'Condicional (si RetencionIVA = Sí)' },
-  { seccion: 'Información tributaria', variable: 'RetencionICA', etiqueta: 'Aplica retención de ICA', aplicaA: 'Ambos', tipo: 'Sí/No', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Información tributaria', variable: 'TarifaICA', etiqueta: 'Tarifa retención de ICA (%)', aplicaA: 'Ambos', tipo: 'Número (0-100)', obligatoriedad: 'Condicional (si RetencionICA = Sí)' },
+// Convertimos un arreglo de documentos a texto legible para una celda
+function formatearDocumentos(documentos) {
+  if (!Array.isArray(documentos) || documentos.length === 0) return '';
+  return documentos.map((doc, i) => {
+    const tipo = doc?.tipo || 'Documento';
+    const nombre = doc?.nombreOriginal || doc?.nombre || 'Sin nombre';
+    const fecha = formatearFecha(doc?.fechaCarga);
+    return `${i + 1}. ${tipo}: ${nombre}${fecha ? ` (${fecha})` : ''}`;
+  })
+  .join(' | ');
+}
 
-  // Cuentas contables
-  { seccion: 'Cuentas contables', variable: 'CuentaContablePorPagar', etiqueta: 'Cuenta contable por pagar', aplicaA: 'Ambos', tipo: 'Texto (####-##-###)', obligatoriedad: 'Automática por país (editable admin)' },
-  { seccion: 'Cuentas contables', variable: 'CuentaContablePorCobrar', etiqueta: 'Cuenta contable por cobrar', aplicaA: 'Ambos', tipo: 'Texto (####-##-###)', obligatoriedad: 'Automática por país (editable admin)' },
-  { seccion: 'Cuentas contables', variable: 'CuentaContablePorAnticipos', etiqueta: 'Cuenta contable por anticipos', aplicaA: 'Ambos', tipo: 'Texto (####-##-###)', obligatoriedad: 'Automática por país (editable admin)' },
+// Convertimos accionistas/socios a texto legible para una celda (resumen)
+function formatearAccionistas(accionistas) {
+  if (!Array.isArray(accionistas) || accionistas.length === 0) return '';
+  return accionistas.map((s, i) => {
+    const nombre = s?.RazonSocialNombre || 'Sin nombre';
+    const tipo = s?.TipoPersonaSocio || '';
+    const id = s?.TipoNumeroIdentificacion || '';
+    const part = s?.Participacion ?? '';
+    const bfs = Array.isArray(s?.BeneficiariosFinales) ? s.BeneficiariosFinales.length : 0;
+    return `${i + 1}. ${nombre}${tipo ? ` [${tipo}]` : ''}${id ? ` - ${id}` : ''}${part !== '' ? ` - ${part}%` : ''}${bfs ? ` - BF: ${bfs}` : ''}`;
+  })
+  .join(' | ');
+}
 
-  // Tesorería / Bancaria
-  { seccion: 'Tesorería / Bancaria', variable: 'Tesoreria_NombreBanco', etiqueta: 'Nombre del banco', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Tesorería / Bancaria', variable: 'Tesoreria_TipoCuentaBancaria', etiqueta: 'Tipo de cuenta bancaria', aplicaA: 'Ambos', tipo: 'Lista (Ahorros / Corriente)', obligatoriedad: 'Condicional (Colombia)' },
-  { seccion: 'Tesorería / Bancaria', variable: 'Tesoreria_NumeroCuentaBancaria', etiqueta: 'Número de cuenta bancaria', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Obligatorio' },
-  { seccion: 'Tesorería / Bancaria', variable: 'Tesoreria_CodigoSwift', etiqueta: 'Código SWIFT', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Condicional (Exterior obligatorio)' },
-  { seccion: 'Tesorería / Bancaria', variable: 'Tesoreria_CodigoABA', etiqueta: 'Código ABA', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Opcional (Exterior)' },
+// Aplicamos estilo al encabezado de una hoja.
+function estilizarEncabezado(sheet, totalColumnas) {
+  const fila = sheet.getRow(1);
+  fila.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  fila.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3454D1' } };
+  fila.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  fila.height = 22;
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: totalColumnas }
+  };
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
+}
 
-  // Accionistas / Socios
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'TieneAccionistas5', etiqueta: 'Tiene accionistas/socios con participación >= 5%', aplicaA: 'Persona Jurídica', tipo: 'Sí/No', obligatoriedad: 'Obligatorio condicional (PJ)' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios', etiqueta: 'Listado de accionistas/socios', aplicaA: 'Persona Jurídica', tipo: 'Arreglo de objetos', obligatoriedad: 'Condicional (si TieneAccionistas5 = Sí)' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].RazonSocialNombre', etiqueta: 'Razón social o nombre del socio', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].TipoPersonaSocio', etiqueta: 'Tipo de persona del socio', aplicaA: 'Persona Jurídica', tipo: 'Lista (Persona Natural / Persona Jurídica)', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].TipoNumeroIdentificacion', etiqueta: 'Tipo y número de identificación del socio', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].FechaExpedicion', etiqueta: 'Fecha de expedición del documento del socio', aplicaA: 'Persona Jurídica', tipo: 'Fecha', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].Participacion', etiqueta: 'Participación del socio (%)', aplicaA: 'Persona Jurídica', tipo: 'Número (5-100, suma <= 100)', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].Direccion', etiqueta: 'Dirección del socio', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].Ciudad', etiqueta: 'Ciudad del socio', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales', etiqueta: 'Beneficiarios finales del socio PJ', aplicaA: 'Persona Jurídica', tipo: 'Arreglo de objetos', obligatoriedad: 'Condicional (si socio es PJ)' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].NombrePersonaNatural', etiqueta: 'Nombre persona natural beneficiario final', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].TipoNumeroIdentificacion', etiqueta: 'Tipo y número de identificación beneficiario final', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].EstructuraTitularidadControl', etiqueta: 'Estructura de titularidad y control', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].Participacion', etiqueta: 'Participación beneficiario final (%)', aplicaA: 'Persona Jurídica', tipo: 'Número (0-100)', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].Direccion', etiqueta: 'Dirección beneficiario final', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-  { seccion: 'Accionistas / Socios (PJ)', variable: 'AccionistasSocios[].BeneficiariosFinales[].CiudadPais', etiqueta: 'Ciudad / País beneficiario final', aplicaA: 'Persona Jurídica', tipo: 'Texto', obligatoriedad: 'Obligatorio condicional' },
-
-  // Debida diligencia / Estado
-  { seccion: 'Debida diligencia / Estado', variable: 'estadoProveedor', etiqueta: 'Estado del proveedor', aplicaA: 'Ambos', tipo: 'Lista (estado del flujo)', obligatoriedad: 'Sistema/gestión interna' },
-  { seccion: 'Debida diligencia / Estado', variable: 'fecha_registro', etiqueta: 'Fecha de registro', aplicaA: 'Ambos', tipo: 'Fecha ISO', obligatoriedad: 'Sistema' },
-  { seccion: 'Debida diligencia / Estado', variable: 'fechaAprobacion', etiqueta: 'Fecha de aprobación/rechazo', aplicaA: 'Ambos', tipo: 'Fecha', obligatoriedad: 'Sistema/gestión interna' },
-  { seccion: 'Debida diligencia / Estado', variable: 'aprobadoPor', etiqueta: 'Usuario que aprueba/rechaza', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Sistema/gestión interna' },
-  { seccion: 'Debida diligencia / Estado', variable: 'comentarioAprobacion', etiqueta: 'Comentario de aprobación/rechazo', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Condicional (obligatorio al rechazar)' },
-  { seccion: 'Debida diligencia / Estado', variable: 'fecha_debida_diligencia', etiqueta: 'Fecha de debida diligencia', aplicaA: 'Ambos', tipo: 'Fecha ISO', obligatoriedad: 'Sistema' },
-  { seccion: 'Debida diligencia / Estado', variable: 'proxima_actualizacion', etiqueta: 'Próxima actualización', aplicaA: 'Ambos', tipo: 'Fecha ISO', obligatoriedad: 'Sistema' },
-  { seccion: 'Debida diligencia / Estado', variable: 'dias_para_vencimiento', etiqueta: 'Días para vencimiento', aplicaA: 'Ambos', tipo: 'Número', obligatoriedad: 'Sistema (calculado)' },
-  { seccion: 'Debida diligencia / Estado', variable: 'estado_alerta', etiqueta: 'Estado de alerta', aplicaA: 'Ambos', tipo: 'Lista (Vigente / Vencido)', obligatoriedad: 'Sistema (calculado)' },
-  { seccion: 'Debida diligencia / Estado', variable: 'preaviso_30_dias_enviado', etiqueta: 'Preaviso 30 días enviado', aplicaA: 'Ambos', tipo: 'Booleano', obligatoriedad: 'Sistema' },
-
-  // Documentos
-  { seccion: 'Documentos', variable: 'Documentos', etiqueta: 'Documentos adjuntos del proveedor', aplicaA: 'Ambos', tipo: 'Arreglo de objetos/metadatos', obligatoriedad: 'Según tipo de contribuyente y flujo' },
-  { seccion: 'Documentos', variable: 'Documentos[].tipo', etiqueta: 'Tipo de documento', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Sistema/carga' },
-  { seccion: 'Documentos', variable: 'Documentos[].nombre', etiqueta: 'Nombre de archivo almacenado', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Sistema/carga' },
-  { seccion: 'Documentos', variable: 'Documentos[].nombreOriginal', etiqueta: 'Nombre original del archivo', aplicaA: 'Ambos', tipo: 'Texto', obligatoriedad: 'Sistema/carga' },
-  { seccion: 'Documentos', variable: 'Documentos[].fechaCarga', etiqueta: 'Fecha de carga', aplicaA: 'Ambos', tipo: 'Fecha ISO', obligatoriedad: 'Sistema/carga' },
-  { seccion: 'Documentos', variable: 'evaluacionRiesgos', etiqueta: 'Evaluación de riesgos (aprobación)', aplicaA: 'Ambos', tipo: 'Objeto/metadatos PDF', obligatoriedad: 'Condicional (al aprobar prerregistro/actualización)' },
-];
-
-export async function generarReporteVariablesAuditoriaXlsx() {
-  const workbook = new ExcelJS.Workbook();
+export async function generarReporteProveedoresXlsx(proveedores = []) {
+  const workbook = new ExcelJs.Workbook();
   workbook.creator = 'Sistema de Gestión de Proveedores';
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet('Variables_Proveedor', {
-    views: [{ state: 'frozen', ySplit: 1 }]
-  });
+  // HOJA 1: PROVEEDORES
+  const sheet = workbook.addWorksheet('Proveedores');
 
   sheet.columns = [
-    { header: 'Sección', key: 'seccion', width: 28 },
-    { header: 'Nombre variable', key: 'variable', width: 45 },
-    { header: 'Etiqueta en formulario', key: 'etiqueta', width: 45 },
-    { header: 'Aplica a', key: 'aplicaA', width: 20 },
-    { header: 'Tipo / Formato', key: 'tipo', width: 35 },
-    { header: 'Obligatoriedad / Condición', key: 'obligatoriedad', width: 45 },
+    { header: 'Razón Social', key: 'RazonSocial', width: 35 },
+    { header: 'Nombre Comercial', key: 'NombreComercial', width: 30 },
+    { header: 'Tipo de Contribuyente', key: 'TipoContribuyente', width:  22},
+    { header: 'Tipo de Empresa', key: 'TipoEmpresa', width: 18 },
+    { header: 'Tipo de Proveedor', key: 'TipoProveedor', width: 28 },
+    { header: 'País', key: 'Pais', width: 16 },
+    { header: 'Tipo de Documento', key: 'TipoDocumentoProveedor', width: 22 },
+    { header: 'NIT / Identificación', key: 'NIT', width: 20 },
+    { header: 'DV', key: 'DV', width: 8 },
+    { header: 'Departamento', key: 'Departamento', width: 20 },
+    { header: 'Ciudad', key: 'Ciudad', width: 20 },
+    { header: 'Dirección de Notificación', key: 'DireccionNotificacion', width: 35 },
+    { header: 'Actividad Económica CIIU', key: 'ActividadEconomicaCIIU', width: 14 },
+    { header: 'Correo Electrónico Principal', key: 'CorreoElectronico', width: 32 },
+    { header: 'Teléfono', key: 'Telefono', width: 18 },
+
+    { header: 'Representante Legal - Nombre', key: 'NombreRepresentante', width: 30 },
+    { header: 'Representante Legal - Tipo Documento', key: 'TipoDocumentoRepresentante', width: 20 },
+    { header: 'Representante Legal - No. Identificación', key: 'NumeroIdentificacion', width: 20 },
+    { header: 'Representante Legal - Teléfono', key: 'TelefonoRepresentante', width: 18 },
+    { header: 'Representante Legal - Correo', key: 'CorreoElectronicoRepresentante', width: 30 },
+
+    { header: 'Representante Comercial - Nombre', key: 'NombreRepresentanteComercial', width: 30 },
+    { header: 'Representante Comercial - Cargo', key: 'CargoRepresentanteComercial', width: 22 },
+    { header: 'Representante Comercial - Teléfono', key: 'TelefonoRepresentanteComercial', width: 18 },
+    { header: 'Representante Comercial - Correo', key: 'CorreoElectronicoRepresentanteComercial', width: 30 },
+
+    { header: 'Responsable Facturación - Nombre', key: 'NombresApellidosResponsable', width: 30 },
+    { header: 'Responsable Facturación - Cargo', key: 'CargoResponsableFacturacion', width: 22 },
+    { header: 'Responsable Facturación - Correo', key: 'CorreoElectronicoResponsable', width: 30 },
+
+    { header: 'Persona Contable - Nombre', key: 'PersonaContactoContable', width: 30 },
+    { header: 'Persona Contable - Teléfono', key: 'PersonaContactoContableTelefono', width: 18 },
+    { header: 'Persona Contable - Correo', key: 'PersonaContactoContableCorreo', width: 30 },
+
+    { header: 'Retención Renta', key: 'RetencionRenta', width: 14 },
+    { header: 'Tarifa Renta (%)', key: 'TarifaRenta', width: 14 },
+    { header: 'Responsable IVA', key: 'ResponsableIVA', width: 14 },
+    { header: 'Retención IVA', key: 'RetencionIVA', width: 14 },
+    { header: 'Tarifa IVA (%)', key: 'TarifaIVA', width: 14 },
+    { header: 'Retención ICA', key: 'RetencionICA', width: 14 },
+    { header: 'Tarifa ICA (%)', key: 'TarifaICA', width: 14 },
+
+    { header: 'Cuenta Contable por Pagar', key: 'CuentaContablePorPagar', width: 22 },
+    { header: 'Cuenta Contable por Cobrar', key: 'CuentaContablePorCobrar', width: 22 },
+    { header: 'Cuenta Contable por Anticipos', key: 'CuentaContablePorAnticipos', width: 22 },
+
+    { header: 'Banco', key: 'Tesoreria_NombreBanco', width: 24 },
+    { header: 'Tipo de Cuenta Bancaria', key: 'Tesoreria_TipoCuentaBancaria', width: 18 },
+    { header: 'Número de Cuenta Bancaria', key: 'Tesoreria_NumeroCuentaBancaria', width: 24 },
+    { header: 'Código SWIFT', key: 'Tesoreria_CodigoSwift', width: 16 },
+    { header: 'Código ABA', key: 'Tesoreria_CodigoABA', width: 16 },
+
+    { header: 'Estado del Proveedor', key: 'estadoProveedor', width: 22 },
+    { header: 'Fecha de Registro', key: 'fecha_registro', width: 22 },
+    { header: 'Fecha Aprobación', key: 'fechaAprobacion', width: 22 },
+    { header: 'Fecha Debida Diligencia', key: 'fecha_debida_diligencia', width: 22 },
+    { header: 'Próxima Actualización', key: 'proxima_actualizacion', width: 22 },
+    { header: 'Días para Vencimiento', key: 'dias_para_vencimiento', width: 14 },
+    { header: 'Estado de Alerta', key: 'estado_alerta', width: 16 },
+    { header: 'Preaviso 30 días Enviado', key: 'preaviso_30_dias_enviado', width: 16 },
+
+    { header: 'Tiene Accionistas/Socios >=5%', key: 'TieneAccionistas5', width: 16 },
+    { header: 'Accionistas/Socios (resumen)', key: 'AccionistasSociosResumen', width: 60 },
+    { header: 'Documentos Adjuntos (Resumen)', key: 'DocumentosResumen', width: 60 },
   ];
 
-  sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3454D1' } };
-  sheet.getRow(1).alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  estilizarEncabezado(sheet, sheet.columns.length);
 
-  VARIABLES_PROVEEDOR.forEach((item) => {
-    const row = sheet.addRow(item);
+  for (const p of proveedores) {
+    const row = sheet.addRow({
+      RazonSocial: formatearValor(p.RazonSocial),
+      NombreComercial: formatearValor(p.NombreComercial),
+      TipoContribuyente: formatearValor(p.TipoContribuyente),
+      TipoEmpresa: formatearValor(p.TipoEmpresa),
+      TipoProveedor: formatearValor(p.TipoProveedor === 'Otro' ? (p.OtroTipoProveedor || p.TipoProveedor) : p.TipoProveedor),
+      Pais: formatearValor(p.Pais),
+      TipoDocumentoProveedor: formatearValor(p.TipoDocumentoProveedor),
+      NIT: formatearValor(p.NIT || p.NumeroIdentificacion),
+      DV: formatearValor(p.DV),
+      Departamento: formatearValor(p.Departamento),
+      Ciudad: formatearValor(p.Ciudad),
+      DireccionNotificacion: formatearValor(p.DireccionNotificacion),
+      ActividadEconomicaCIIU: formatearValor(p.ActividadEconomicaCIIU),
+      CorreoElectronico: formatearValor(p.CorreoElectronico),
+      Telefono: formatearValor(p.Telefono),
+
+      NombreRepresentante: formatearValor(p.NombreRepresentante),
+      TipoDocumentoRepresentante: formatearValor(p.TipoDocumentoRepresentante),
+      NumeroIdentificacion: formatearValor(p.NumeroIdentificacion || p.DocumentoRepresentante),
+      TelefonoRepresentante: formatearValor(p.TelefonoRepresentante),
+      CorreoElectronicoRepresentante: formatearValor(p.CorreoElectronicoRepresentante),
+
+      NombreRepresentanteComercial: formatearValor(p.NombreRepresentanteComercial),
+      CargoRepresentanteComercial: formatearValor(p.CargoRepresentanteComercial),
+      TelefonoRepresentanteComercial: formatearValor(p.TelefonoRepresentanteComercial),
+      CorreoElectronicoRepresentanteComercial: formatearValor(p.CorreoElectronicoRepresentanteComercial),
+
+      NombresApellidosResponsable: formatearValor(p.NombresApellidosResponsable),
+      CargoResponsableFacturacion: formatearValor(p.CargoResponsableFacturacion),
+      CorreoElectronicoResponsable: formatearValor(p.CorreoElectronicoResponsable),
+
+      PersonaContactoContable: formatearValor(p.PersonaContactoContable),
+      PersonaContactoContableTelefono: formatearValor(p.PersonaContactoContableTelefono),
+      PersonaContactoContableCorreo: formatearValor(p.PersonaContactoContableCorreo),
+
+      RetencionRenta: formatearValor(p.RetencionRenta),
+      TarifaRenta: formatearValor(p.TarifaRenta),
+      ResponsableIVA: formatearValor(p.ResponsableIVA),
+      RetencionIVA: formatearValor(p.RetencionIVA),
+      TarifaIVA: formatearValor(p.TarifaIVA),
+      RetencionICA: formatearValor(p.RetencionICA),
+      TarifaICA: formatearValor(p.TarifaICA),
+
+      CuentaContablePorPagar: formatearValor(p.CuentaContablePorPagar),
+      CuentaContablePorCobrar: formatearValor(p.CuentaContablePorCobrar),
+      CuentaContablePorAnticipos: formatearValor(p.CuentaContablePorAnticipos),
+
+      Tesoreria_NombreBanco: formatearValor(p.Tesoreria_NombreBanco),
+      Tesoreria_TipoCuentaBancaria: formatearValor(p.Tesoreria_TipoCuentaBancaria),
+      Tesoreria_NumeroCuentaBancaria: formatearValor(p.Tesoreria_NumeroCuentaBancaria),
+      Tesoreria_CodigoSwift: formatearValor(p.Tesoreria_CodigoSwift),
+      Tesoreria_CodigoABA: formatearValor(p.Tesoreria_CodigoABA),
+
+      estadoProveedor: formatearValor(p.estadoProveedor),
+      fecha_registro: formatearFecha(p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial),
+      fechaAprobacion: formatearFecha(p.fechaAprobacion),
+      fecha_debida_diligencia: formatearFecha(p.fecha_debida_diligencia),
+      proxima_actualizacion: formatearFecha(p.proxima_actualizacion),
+      dias_para_vencimiento: formatearValor(p.dias_para_vencimiento),
+      estado_alerta: formatearValor(p.estado_alerta),
+      preaviso_30_dias_enviado: formatearValor(p.preaviso_30_dias_enviado),
+
+      TieneAccionistas5: formatearValor(p.TieneAccionistas5),
+      AccionistasSociosResumen: formatearAccionistas(p.AccionistasSocios),
+      DocumentosResumen: formatearDocumentos(p.Documentos),
+    });
     row.alignment = { vertical: 'top', wrapText: true };
-  });
+  }
 
-  sheet.autoFilter = {
-    from: 'A1',
-    to: 'F1'
-  };
+  // HOJA 2: ACCIONISTAS / SOCIOS / BENEFICIARIOS FINALES
+  const sheetAcc = workbook.addWorksheet('Accionistas_Socios');
+  sheetAcc.columns = [
+    { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
+    { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
+    { header: 'Tipo Contribuyente', key: 'TipoContribuyente', width: 20 },
+    { header: 'No. Socio', key: 'NoSocio', width: 10 },
+    { header: 'Socio - Razón Social/Nombre', key: 'SocioNombre', width: 32 },
+    { header: 'Socio - Tipo Persona', key: 'SocioTipoPersona', width: 18 },
+    { header: 'Socio - Tipo/Número Identificación', key: 'SocioIdentificacion', width: 28 },
+    { header: 'Socio - Fecha Expedición', key: 'SocioFechaExpedicion', width: 16 },
+    { header: 'Socio - Participación (%)', key: 'SocioParticipacion', width: 14 },
+    { header: 'Socio - Dirección', key: 'SocioDireccion', width: 30 },
+    { header: 'Socio - Ciudad', key: 'SocioCiudad', width: 20 },
+    { header: 'No. Beneficiario Final', key: 'NoBF', width: 12 },
+    { header: 'BF - Nombre Persona Natural', key: 'BFNombre', width: 30 },
+    { header: 'BF - Tipo/Número Identificación', key: 'BFIdentificacion', width: 28 },
+    { header: 'BF - Estructura Titularidad/Control', key: 'BFEstructura', width: 30 },
+    { header: 'BF - Participación (%)', key: 'BFParticipacion', width: 14 },
+    { header: 'BF - Dirección', key: 'BFDireccion', width: 30 },
+    { header: 'BF - Ciudad/País', key: 'BFCiudadPais', width: 22 },
+  ];
+  estilizarEncabezado(sheetAcc, sheetAcc.columns.length);
+
+  for (const p of proveedores) {
+    const socios = Array.isArray(p.AccionistasSocios) ? p.AccionistasSocios : [];
+    socios.forEach((s, idxSocio) => {
+      const bfs = Array.isArray(s?.BeneficiariosFinales) ? s.BeneficiariosFinales : [];
+      if (bfs.length === 0) {
+        const row = sheetAcc.addRow({
+          RazonSocialProveedor: formatearValor(p.RazonSocial),
+          NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
+          TipoContribuyente: formatearValor(p.TipoContribuyente),
+          NoSocio: idxSocio + 1,
+          SocioNombre: formatearValor(s?.RazonSocialNombre),
+          SocioTipoPersona: formatearValor(s?.TipoPersonaSocio),
+          SocioIdentificacion: formatearValor(s?.TipoNumeroIdentificacion),
+          SocioFechaExpedicion: formatearFecha(s?.FechaExpedicion),
+          SocioParticipacion: formatearValor(s?.Participacion),
+          SocioDireccion: formatearValor(s?.Direccion),
+          SocioCiudad: formatearValor(s?.Ciudad),
+        });
+        row.alignment = { vertical: 'top', wrapText: true };
+        return;
+      }
+
+      bfs.forEach((bf, idxBf) => {
+        const row = sheetAcc.addRow({
+          RazonSocialProveedor: formatearValor(p.RazonSocial),
+          NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
+          TipoContribuyente: formatearValor(p.TipoContribuyente),
+          NoSocio: idxSocio + 1,
+          SocioNombre: formatearValor(s?.RazonSocialNombre),
+          SocioTipoPersona: formatearValor(s?.TipoPersonaSocio),
+          SocioIdentificacion: formatearValor(s?.TipoNumeroIdentificacion),
+          SocioFechaExpedicion: formatearFecha(s?.FechaExpedicion),
+          SocioParticipacion: formatearValor(s?.Participacion),
+          SocioDireccion: formatearValor(s?.Direccion),
+          SocioCiudad: formatearValor(s?.Ciudad),
+          NoBF: idxBf + 1,
+          BFNombre: formatearValor(bf?.NombrePersonaNatural),
+          BFIdentificacion: formatearValor(bf?.TipoNumeroIdentificacion),
+          BFEstructura: formatearValor(bf?.EstructuraTitularidadControl),
+          BFParticipacion: formatearValor(bf?.Participacion),
+          BFDireccion: formatearValor(bf?.Direccion),
+          BFCiudadPais: formatearValor(bf?.CiudadPais),
+        });
+        row.alignment = { vertical: 'top', wrapText: true };
+      });
+    });
+  }
+
+  // HOJA 3: DOCUMENTOS
+  const sheetDocs = workbook.addWorksheet('Documentos');
+  sheetDocs.columns = [
+    { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
+    { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
+    { header: 'Tipo Documento', key: 'TipoDocumento', width: 35 },
+    { header: 'Nombre Original', key: 'NombreOriginal', width: 40 },
+    { header: 'Nombre Archivo', key: 'NombreArchivo', width: 40 },
+    { header: 'Fecha de Carga', key: 'FechaCarga', width: 22 },
+  ];
+  estilizarEncabezado(sheetDocs, sheetDocs.columns.length);
+
+  for (const p of proveedores) {
+    const docs = Array.isArray(p.Documentos) ? p.Documentos : [];
+    for (const doc of docs) {
+      const row = sheetDocs.addRow({
+        RazonSocialProveedor: formatearValor(p.RazonSocial),
+        NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
+        TipoDocumento: formatearValor(doc?.tipo),
+        NombreOriginal: formatearValor(doc?.nombreOriginal || doc?.nombre),
+        NombreArchivo: formatearValor(doc?.nombre),
+        FechaCarga: formatearFecha(doc?.fechaCarga),
+      });
+      row.alignment = { vertical: 'top', wrapText: true };
+    }
+  }
 
   return workbook.xlsx.writeBuffer();
 }
 
-export function obtenerNombreReporteVariablesAuditoria() {
+export function obtenerNombreReporteProveedores() {
   const fecha = new Date().toISOString().slice(0, 10);
-  return `reporte-variables-auditoria-${fecha}.xlsx`;
+  return `reporte-proveedores-${fecha}.xlsx`;
 }
