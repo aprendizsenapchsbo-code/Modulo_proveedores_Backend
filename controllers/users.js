@@ -42,7 +42,6 @@ const httpUser = {
             }
    
             console.log('Intento de login');
-            console.log(`Email: ${email}`);
 
            /*  // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -148,10 +147,7 @@ const httpUser = {
                 });
             }
 
-            console.log('\n Creando nuevo usuario:');
-            console.log(`Email: ${email}`);
-            console.log(`Nombre: ${nombre}`);
-            console.log(`Rol: ${rol}`);
+            console.log('Creando nuevo usuario');
             
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -344,8 +340,7 @@ const httpUser = {
                 datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
             }
 
-            console.log('Actualizando usuario:');
-            console.log(`Email: ${email}`);
+            console.log('Actualizando usuario');
 
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -394,7 +389,6 @@ const httpUser = {
             }
             
             console.log('Eliminando usuario');
-            console.log(`Email: ${email}`)
 
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();

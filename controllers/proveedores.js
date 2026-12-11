@@ -1565,9 +1565,6 @@ const httpProveedor = {
                 url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(RazonSocial || preRegistro.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
             }));
 
-            console.log(`NIT: ${datos.NIT}`);
-            console.log(`Razón Social: ${RazonSocial}`);
-
 
             // Construir el objeto del proveedor
             // y mantener el estado como Pre-registro hasta que la empresa lo verifique
