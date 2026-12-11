@@ -1,13 +1,13 @@
 # Progreso de la corrección
-- Última VULN hecha: H-04/H-05 reemplazo de exceljs + neutralización de fórmulas Excel (backend, commit `e26d9b4`)
+- Última VULN hecha: H-02 límite de tamaño e IDOR de carpeta en carga directa (backend, commit `4c5e30c`)
 - En curso: ninguna
-- Siguiente paso: continuar con hallazgos pendientes del informe `auditoria-produccion-2026-12-10.md`: backend H-02, H-06, H-07, H-08, H-09, H-10; luego frontend H-11, H-12.
-- Bloqueos: hay cambios sin commit previos en backend y frontend (trabajo en curso del usuario: reporte auditoría/persona contable/evaluación). No se deben mezclar con commits de H.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades e26d9b4 / fix/frontend-seguridad 86c9879
+- Siguiente paso: continuar con H-06, H-07, H-08, H-09, H-10; luego frontend H-11, H-12.
+- Bloqueos: quedan cambios sin commit previos (backend: `tests/datos-proveedor-tesoreria.test.js`; frontend: trabajo de evaluación). `controllers/proveedores.js` se commiteó en H-02 mezclado con trabajo previo (decisión del usuario, opción 2).
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 4c5e30c / fix/frontend-seguridad 86c9879
 - Modelo usado (si lo sabes): Iceman Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): modificados sin commit previos al lote H: `controllers/proveedores.js`, `tests/datos-proveedor-tesoreria.test.js`; y sin seguimiento `auditoria-produccion-2026-12-10.md`, `auditoria-seguridad-2026-11-03.md`, `auditoria-seguridad-2026-11-04.md`. (No son de H; no se mezclaron.)
+- Backend (fix/vulnerabilidades): modificado sin commit previo al lote H: `tests/datos-proveedor-tesoreria.test.js`; y sin seguimiento `auditoria-produccion-2026-12-10.md`, `auditoria-seguridad-2026-11-03.md`, `auditoria-seguridad-2026-11-04.md`. `controllers/proveedores.js` ya se commiteó (incluyó mezcla de trabajo previo + H-02 por decisión del usuario).
 - Frontend (fix/frontend-seguridad): modificados `src/routes/router.js`, `src/views/Dashboard.vue`, `src/views/ViewProveedor.vue`; sin seguimiento `src/data/criteriosEvaluacion.js`, `src/views/EvaluacionProveedores.vue`, `docs/`. (Trabajo de evaluación en curso; H-01 ya se commitió aparte.)
 
 ## Resumen backend (al terminar)
@@ -111,3 +111,4 @@
 | 2026-12-11 | H-03 | Hecho | 2a18569 | Iceman Free | `PUT /:token/actualizar-datos-carga-directa` ahora usa `limiteToken` antes de `upload.array`; test `tests/actualizacion-directa-rate-limit.test.js`. Backend 105/105. |
 | 2026-12-11 | H-01 | Hecho | 86c9879 | Iceman Free | `AprobarPreRegistro.vue` ya no usa `doc.url`; construye URL con `construirUrlDocumento` y envía JWT solo al origen de la API. Test `src/__tests__/aprobar-url-documento.spec.js`. Frontend 23/23. |
 | 2026-12-11 | H-04/H-05 | Hecho | e26d9b4 | Iceman Free | Reemplazo `exceljs` -> `write-excel-file` (quita cadena vulnerable unzipper/glob/uuid en prod) y neutralización de fórmulas Excel (`neutralizarFormulaExcel`). Test `tests/reporte-formula-injection.test.js`. Backend 106/106. Quedan avisos dev (minimatch/ws) fuera de este commit. |
+| 2026-12-11 | H-02 | Hecho | 4c5e30c | Iceman Free | `solicitarUrlsCarga`: tope máximo de tamaño y rechazo si la razón social ya pertenece a otro proveedor en pre-registro (IDOR carpeta). `downloadFile`: límite de tamaño de descarga. Test `tests/solicitar-urls-h02.test.js`. Backend 109/109. Nota: commit incluyó cambios previos en `controllers/proveedores.js` (opción 2 del usuario). |
