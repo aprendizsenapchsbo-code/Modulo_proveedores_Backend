@@ -42,8 +42,7 @@ const allowedOrigins = [
   process.env.URL_PRUEBAS,
   'https://www.proveedor.pch-sbo.com',
   'https://proveedor.pch-sbo.com',
-  'http://localhost:5173',
-  'http://localhost:3000'
+  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:3000'])
 ].filter(Boolean); // elimina undefined/null/vacíos
 
 console.log('🌐 Orígenes permitidos por CORS:', allowedOrigins);
