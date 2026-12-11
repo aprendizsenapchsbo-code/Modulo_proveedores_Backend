@@ -25,7 +25,7 @@ routes.post("/reenviar-correos", validarJWT, esAdmin, httpProveedor.reenviarCorr
 
 // Rutas Put
 routes.put("/:razonSocial/solicitar-actualizacion", validarJWT, esAdmin, httpProveedor.solicitarActualizacion)
-routes.put("/:token/actualizar-datos-carga-directa", upload.array('documentos', 10), httpProveedor.actualizarDatosProveedor)
+routes.put("/:token/actualizar-datos-carga-directa", limiteToken, upload.array('documentos', 10), httpProveedor.actualizarDatosProveedor)
 routes.put("/:RazonSocial", validarJWT, esAdmin, upload.array('documentos', 10), httpProveedor.actualizarProveedor)
 routes.put("/inactivar-proveedor/:razonSocial", validarJWT, esAdmin, httpProveedor.inactivarProveedor)
 
