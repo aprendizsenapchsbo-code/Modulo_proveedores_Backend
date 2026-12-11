@@ -775,11 +775,7 @@ const httpProveedor = {
                 nextSkipToken
             });
         } catch (error) {
-            console.error('Error en búsqueda de proveedores:', error);
-            res.status(500).json({
-                success: false,
-                msg: 'Error al buscar proveedores'
-            });
+            return responderError(res, error, { msg: 'Error al buscar proveedores' });
         }
     },
 
@@ -820,11 +816,7 @@ const httpProveedor = {
                     : {})
             });
         } catch (error) {
-            console.error('Error al obtener pre-registros:', error);
-            res.status(500).json({
-                success: false,
-                msg: 'Error al obtener las notificaciones'
-            });
+            return responderError(res, error, { msg: 'Error al obtener las notificaciones' });
         }
     },
 
@@ -936,11 +928,7 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al encontrar el proveedor:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al encontrar el proveedor"
-            });
+            return responderError(res, error, { msg: "Error al encontrar el proveedor" });
         }
     },
 
@@ -1839,7 +1827,11 @@ const httpProveedor = {
 
             // Si los datos vienen como JSON string en 'datosProveedor'
             if (req.body.datosProveedor) {
-                proveedorData = JSON.parse(req.body.datosProveedor);
+                try {
+                    proveedorData = JSON.parse(req.body.datosProveedor);
+                } catch {
+                    return res.status(400).json({ success: false, msg: 'Formato de datos inválido' });
+                }
             }
 
             // Buscar proveedor por token de actualización
@@ -2101,11 +2093,7 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al actualizar los datos del proveedor:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al actualizar los datos"
-            });
+            return responderError(res, error, { msg: "Error al actualizar los datos" });
         }
     },
 
@@ -2151,11 +2139,7 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al solicitar la actualización:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al solicitar la actualización"
-            });
+            return responderError(res, error, { msg: "Error al solicitar la actualización" });
         }
     },
 
@@ -2272,11 +2256,7 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al aprobar:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al aprobar"
-            });
+            return responderError(res, error, { msg: "Error al aprobar" });
         }
     },
 
@@ -2345,11 +2325,7 @@ const httpProveedor = {
             });
 
         } catch (error) {
-            console.error('Error al rechazar el pre-registro:', error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al rechazar el pre-registro"
-            });
+            return responderError(res, error, { msg: "Error al rechazar el pre-registro" });
         }
     },
 
@@ -2381,11 +2357,7 @@ const httpProveedor = {
             })
 
         } catch (error) {
-            console.error("Error al actualizar el estado a Inactivo", error);
-            res.status(500).json({
-                success: false,
-                msg: "Error al actualizar el estado"
-            });
+            return responderError(res, error, { msg: "Error al actualizar el estado" });
         }
     },
 
