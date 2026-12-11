@@ -35,6 +35,16 @@ const sanitizeFileName = (fileName) => {
     return clean.substring(0, 100);
 }
 
+// H-06: no confiar en Host header para construir URLs persistidas.
+function obtenerBaseUrlBackend(req) {
+    const configurada = (process.env.BACKEND_URL || '').trim().replace(/\/+$/, '');
+    if (configurada) return configurada;
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('BACKEND_URL no está configurada');
+    }
+    return `${req.protocol}://${req.get('host')}`;
+}
+
 function obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais) {
     // Normalizar: convertir a minusculas y eliminar espacios
     const paisNormalizado = Pais?.trim().toLowerCase() || '';
@@ -1564,7 +1574,7 @@ const httpProveedor = {
                 tipo: a.tipo,
                 nombre: a.nombre,
                 nombreOriginal: a.nombreOriginal,
-                url: `${process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`}/api/proveedor/${encodeURIComponent(RazonSocial || preRegistro.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
+                url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(RazonSocial || preRegistro.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
             }));
 
             console.log(`NIT: ${datos.NIT}`);
@@ -1744,7 +1754,7 @@ const httpProveedor = {
                     tipo: req.body.tiposDocumentos?.[i] || 'Documento adjunto',
                     nombre: f.savedName,
                     nombreOriginal: f.originalname,
-                    url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(datosActualizar.RazonSocial || RazonSocial)}/documentos/${encodeURIComponent(f.savedName)}`
+                    url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(datosActualizar.RazonSocial || RazonSocial)}/documentos/${encodeURIComponent(f.savedName)}`
                 }));
 
                 const docsExistentes = proveedorExistente.Documentos || [];
@@ -1787,7 +1797,7 @@ const httpProveedor = {
                     tipo: 'Documento Adicional (Admin)',
                     nombre: f.savedName,
                     nombreOriginal: f.originalname,
-                    url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedorExistente.RazonSocial)}/documentos/${encodeURIComponent(f.savedName)}`
+                    url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(proveedorExistente.RazonSocial)}/documentos/${encodeURIComponent(f.savedName)}`
                 }));
 
                 updateData.Documentos = [...docsExistentes, ...nuevosDocs];
@@ -1990,7 +2000,7 @@ const httpProveedor = {
                     tipo: a.tipo || 'Documento adjunto',
                     nombre: a.nombre,
                     nombreOriginal: a.nombreOriginal,
-                    url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
+                    url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
                 })));
             }
 
@@ -2023,7 +2033,7 @@ const httpProveedor = {
                         tipo: tipo,
                         nombre: nombreGuardado,
                         nombreOriginal: file.originalname,
-                        url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`
+                        url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`
                     };
                 }));
             }
@@ -2217,7 +2227,7 @@ const httpProveedor = {
                 tipo: 'EVALUACIÓN DE RIESGOS',
                 nombre: nombreGuardado,
                 nombreOriginal: archivoEvaluacion.originalname,
-                url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`,
+                url: `${obtenerBaseUrlBackend(req)}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`,
                 fechaCarga: new Date().toISOString(),
                 cargadoPor: req.usuario?.email || req.usuario?.nombre || null
             };
