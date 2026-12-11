@@ -1,14 +1,14 @@
 # Progreso de la corrección
-- Última VULN hecha: H-10 EMAIL_SECURE como booleano real (backend, commit `c1a89d9`)
+- Última VULN hecha: H-12 plantilla evaluación corregida y ruta deshabilitada (frontend, commit `c8f163b`)
 - En curso: ninguna
-- Siguiente paso: frontend H-11 y H-12.
-- Bloqueos: quedan cambios sin commit previos (backend: `tests/datos-proveedor-tesoreria.test.js`; frontend: trabajo de evaluación). `controllers/proveedores.js` se commiteó en H-02 mezclado con trabajo previo (decisión del usuario, opción 2).
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 4c5e30c / fix/frontend-seguridad 86c9879
+- Siguiente paso: pendiente decisión del usuario sobre cambios sin commit restantes (`tests/datos-proveedor-tesoreria.test.js` en backend; `ViewProveedor.vue` en frontend) y sobre despliegue/validación.
+- Bloqueos: quedan cambios sin commit previos (backend: `tests/datos-proveedor-tesoreria.test.js`; frontend: `src/views/ViewProveedor.vue`). H-02 y H-12 incluyeron archivos mezclados con trabajo previo por decisión del usuario (opción 2).
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 8199cf4 / fix/frontend-seguridad c8f163b
 - Modelo usado (si lo sabes): Iceman Free
 
 ## Archivos sin commit (git status, al cierre)
-- Backend (fix/vulnerabilidades): modificado sin commit previo al lote H: `tests/datos-proveedor-tesoreria.test.js`; y sin seguimiento `auditoria-produccion-2026-12-10.md`, `auditoria-seguridad-2026-11-03.md`, `auditoria-seguridad-2026-11-04.md`. `controllers/proveedores.js` ya se commiteó (incluyó mezcla de trabajo previo + H-02 por decisión del usuario).
-- Frontend (fix/frontend-seguridad): modificados `src/routes/router.js`, `src/views/Dashboard.vue`, `src/views/ViewProveedor.vue`; sin seguimiento `src/data/criteriosEvaluacion.js`, `src/views/EvaluacionProveedores.vue`, `docs/`. (Trabajo de evaluación en curso; H-01 ya se commitió aparte.)
+- Backend (fix/vulnerabilidades): modificado sin commit previo al lote H: `tests/datos-proveedor-tesoreria.test.js`; y sin seguimiento `auditoria-produccion-2026-12-10.md`, `auditoria-seguridad-2026-11-03.md`, `auditoria-seguridad-2026-11-04.md`.
+- Frontend (fix/frontend-seguridad): modificado `src/views/ViewProveedor.vue`; sin seguimiento `docs/`. (ViewProveedor.vue era cambio previo en curso, no se mezcló.)
 
 ## Resumen backend (al terminar)
 - Hechas: 20 (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022).
@@ -117,3 +117,5 @@
 | 2026-12-11 | H-08 | Hecho | 026f23c | Iceman Free | Se quitaron logs de NIT/email/nombre/rol y cabeceras/data de errores de carga. Test `tests/logs-pii-h08.test.js`. Backend 114/114. |
 | 2026-12-11 | H-09 | Hecho | 895870d | Iceman Free | Localhost excluido de CORS cuando `NODE_ENV=production` (confirmado por el usuario). Test `tests/cors-localhost-h09.test.js`. Backend 115/115. |
 | 2026-12-11 | H-10 | Hecho | c1a89d9 | Iceman Free | `EMAIL_SECURE` parseado como booleano real (`'false'` ya no queda truthy). Test `tests/email-secure-h10.test.js`. Backend 116/116. |
+| 2026-12-11 | H-11 | Hecho | 4c3e001 | Iceman Free | Login valida que `redirect` sea ruta interna relativa antes de `router.push`. Test `src/__tests__/login-redirect.spec.js`. Frontend 24/24 en ese punto. |
+| 2026-12-11 | H-12 | Hecho | c8f163b | Iceman Free | Corregido `</tr>` roto en `EvaluacionProveedores.vue` y deshabilitada ruta/enlace de evaluación hasta conectar backend real (según informe). Test `src/__tests__/evaluacion-tr-h12.spec.js`. Frontend 25/25. Nota: commit incluyó archivos de feature en curso por opción 2. |
