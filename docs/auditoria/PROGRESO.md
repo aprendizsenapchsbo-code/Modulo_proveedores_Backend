@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: H-09 localhost fuera de CORS en producción (backend, commit `895870d`)
+- Última VULN hecha: H-10 EMAIL_SECURE como booleano real (backend, commit `c1a89d9`)
 - En curso: ninguna
-- Siguiente paso: continuar con H-10; luego frontend H-11, H-12.
+- Siguiente paso: frontend H-11 y H-12.
 - Bloqueos: quedan cambios sin commit previos (backend: `tests/datos-proveedor-tesoreria.test.js`; frontend: trabajo de evaluación). `controllers/proveedores.js` se commiteó en H-02 mezclado con trabajo previo (decisión del usuario, opción 2).
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 4c5e30c / fix/frontend-seguridad 86c9879
 - Modelo usado (si lo sabes): Iceman Free
@@ -116,3 +116,4 @@
 | 2026-12-11 | H-07 | Hecho | d5955c1 | Iceman Free | `JSON.parse(datosProveedor)` malformado devuelve 400; catches 500 directos migrados a `responderError`. Test `tests/datos-proveedor-json-invalido.test.js`. Backend 111/111. |
 | 2026-12-11 | H-08 | Hecho | 026f23c | Iceman Free | Se quitaron logs de NIT/email/nombre/rol y cabeceras/data de errores de carga. Test `tests/logs-pii-h08.test.js`. Backend 114/114. |
 | 2026-12-11 | H-09 | Hecho | 895870d | Iceman Free | Localhost excluido de CORS cuando `NODE_ENV=production` (confirmado por el usuario). Test `tests/cors-localhost-h09.test.js`. Backend 115/115. |
+| 2026-12-11 | H-10 | Hecho | c1a89d9 | Iceman Free | `EMAIL_SECURE` parseado como booleano real (`'false'` ya no queda truthy). Test `tests/email-secure-h10.test.js`. Backend 116/116. |
