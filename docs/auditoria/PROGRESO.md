@@ -1,14 +1,14 @@
 # Progreso de la corrección
-- Última VULN hecha: H-03 rate limit en actualización de datos por carga directa (backend, commit `2a18569`)
+- Última VULN hecha: H-01 no enviar JWT a URL de documento no confiable (frontend, commit `86c9879`)
 - En curso: ninguna
-- Siguiente paso: continuar con hallazgos del informe `auditoria-produccion-2026-12-10.md` (orden: H-02, H-06, H-07, H-05/H-04 ya en árbol por validar/commitear, H-08, H-09, H-10; luego frontend H-01, H-11, H-12). Antes de cada uno revisar cambios sin commit existentes.
+- Siguiente paso: continuar con hallazgos del informe `auditoria-produccion-2026-12-10.md` (orden: H-02, H-06, H-07, H-08, H-09, H-10, H-04 lote deps; luego frontend H-11, H-12). H-03 y H-05/H-04 parcial ya estaban en árbol.
 - Bloqueos: hay cambios sin commit previos en backend y frontend (trabajo en curso del usuario: reporte auditoría/persona contable/evaluación). No se deben mezclar con commits de H.
-- Rama y último commit (backend / frontend): fix/vulnerabilidades 2a18569 / fix/frontend-seguridad e7028bc
+- Rama y último commit (backend / frontend): fix/vulnerabilidades 9b66679 / fix/frontend-seguridad 86c9879
 - Modelo usado (si lo sabes): Iceman Free
 
 ## Archivos sin commit (git status, al cierre)
 - Backend (fix/vulnerabilidades): modificados sin commit previos al lote H: `controllers/proveedores.js`, `package.json`, `package-lock.json`, `tests/datos-proveedor-tesoreria.test.js`, `utils/reporteVariablesAuditoria.js`; y sin seguimiento `auditoria-produccion-2026-12-10.md`, `auditoria-seguridad-2026-11-03.md`, `auditoria-seguridad-2026-11-04.md`. (No son de H-03; no se mezclaron.)
-- Frontend (fix/frontend-seguridad): modificados `src/routes/router.js`, `src/views/AprobarPreRegistro.vue`, `src/views/Dashboard.vue`, `src/views/ViewProveedor.vue`; sin seguimiento `src/data/criteriosEvaluacion.js`, `src/views/EvaluacionProveedores.vue`, `docs/`. (Incluyen H-01 ya aplicado en código y trabajo de evaluación; pendientes de commit separado.)
+- Frontend (fix/frontend-seguridad): modificados `src/routes/router.js`, `src/views/Dashboard.vue`, `src/views/ViewProveedor.vue`; sin seguimiento `src/data/criteriosEvaluacion.js`, `src/views/EvaluacionProveedores.vue`, `docs/`. (Trabajo de evaluación en curso; H-01 ya se commitió aparte.)
 
 ## Resumen backend (al terminar)
 - Hechas: 20 (VULN-001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 019, 020, 021, 022).
@@ -109,3 +109,4 @@
 | 2026-11-09 | FE-013 | Hecho | 9c174f9 | — | `VITE_API_URL` con respaldo; ruta de verificación alineada a `/actualizacion/:token` (corrige 404 del flujo de actualización) |
 | 2026-11-09 | FE-006 | Hecho (parcial) | 00c969b, e7028bc | — | `npm audit fix`, `--force` (happy-dom) y `vue@3.5.45` (con confirmación); 22/22 pruebas OK. Quedan 5 moderados dev: `glob`/`js-beautify`/`editorconfig`/`minimatch` vía `@vue/test-utils` |
 | 2026-12-11 | H-03 | Hecho | 2a18569 | Iceman Free | `PUT /:token/actualizar-datos-carga-directa` ahora usa `limiteToken` antes de `upload.array`; test `tests/actualizacion-directa-rate-limit.test.js`. Backend 105/105. |
+| 2026-12-11 | H-01 | Hecho | 86c9879 | Iceman Free | `AprobarPreRegistro.vue` ya no usa `doc.url`; construye URL con `construirUrlDocumento` y envía JWT solo al origen de la API. Test `src/__tests__/aprobar-url-documento.spec.js`. Frontend 23/23. |
