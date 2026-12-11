@@ -5,7 +5,7 @@ import { obtenerExpresion, cambiarExpresion, ejecutarActualizacionAnualCampana }
 import { ejecutarAlertasDebidaDiligencia } from '../tareas/alertaDebidaDiligencia.js';
 import { responderError } from '../utils/errorResponse.js';
 import { validarArchivoMulter, esNombrePdfValido, esBufferPdfReal, contieneContenidoActivo } from '../utils/validacionArchivo.js';
-import { MAX_FILES, MIN_FILE_SIZE_KB, MIN_FILE_SIZE_BYTES } from '../config/uploadLimits.js';
+import { MAX_FILES, MIN_FILE_SIZE_KB, MIN_FILE_SIZE_BYTES, MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB } from '../config/uploadLimits.js';
 import {
     DEPARTAMENTOS_COLOMBIA,
     TIPOS_DOCUMENTO_COLOMBIA,
@@ -939,9 +939,27 @@ const httpProveedor = {
             const { token } = req.params;
             const { archivos, razonSocial } = req.body;  // [{ nombreOriginal, tipo }]
 
-            // Validar token (usar el mismo método que en completarRegistro)
-            const preRegistro = await sharePointService.getSupplierByToken(token);
-            if (!preRegistro) {
+            // Validar token (usar el mismo método que en completarRegistro), el formulario de actualización también usa esta ruta para preprarar la carga de documentos nuevos
+            let proveedor = await sharePointService.getSupplierByToken(token);
+            let esTokenActualizacion = false;
+
+            if (!proveedor) {
+                const resultado = typeof sharePointService.validarTokenActualizacion === 'function'
+                    ? await sharePointService.validarTokenActualizacion(token)
+                    : await (async () => {
+                        const p = await sharePointService.getSupplierByUpdateToken(token);
+                        return p
+                            ? { valido: true, proveedor: p }
+                            : { valido: false };
+                    })();
+
+                if (resultado?.valido && resultado.proveedor) {
+                    proveedor = resultado.proveedor;
+                    esTokenActualizacion = true;
+                }
+            }
+
+            if (!proveedor) {
                 return res.status(404).json({
                     success: false,
                     msg: "Token inválido o expirado"
@@ -970,10 +988,10 @@ const httpProveedor = {
                     });
                 }
                 const tamano = Number(a.tamanio ?? a.size ?? a.tamano);
-                if (!Number.isFinite(tamano) || tamano < MIN_FILE_SIZE_BYTES) {
+                if (!Number.isFinite(tamano) || tamano < MIN_FILE_SIZE_BYTES || tamano > MAX_FILE_SIZE_BYTES) {
                     return res.status(400).json({
                         success: false,
-                        msg: `El archivo "${a.nombreOriginal}" es demasiado pequeño (mínimo ${MIN_FILE_SIZE_KB} KB). Verifica que no esté vacío o dañado.`
+                        msg: `El archivo "${a.nombreOriginal}" tiene un tamaño no permitido (mínimo ${MIN_FILE_SIZE_KB} KB, máximo ${MAX_FILE_SIZE_MB} MB).`
                     });
                 }
             }
@@ -989,8 +1007,19 @@ const httpProveedor = {
                  }
              } */
 
+            // H-02: en pre-registro no permitir usar la carpeta de otro proveedor ya registrado.
+            if (!esTokenActualizacion && razonSocial?.trim() && razonSocial.trim() !== proveedor.RazonSocial) {
+                const otroProveedor = await sharePointService.getSupplierByRazonSocial(razonSocial.trim());
+                if (otroProveedor) {
+                    return res.status(400).json({ success: false, msg: 'La Razón Social ya está registrada por otro proveedor' });
+                }
+            }
+
             // Preparar carpeta del proveedor
-            const identificador = razonSocial?.trim() || preRegistro.tokenRegistro;
+            const identificador = esTokenActualizacion
+                ? (proveedor.RazonSocial || razonSocial?.trim())
+                : (razonSocial?.trim() || proveedor.tokenRegistro);
+            
             const folderPath = sharePointService.getSupplierFolderPath(identificador);
             await sharePointService.ensureFolder(folderPath);
 
@@ -1893,8 +1922,79 @@ const httpProveedor = {
             const datosFinales = preparado.datos;
 
             // Procesar nuevos archivos subidos
-            let nuevosDocs = [];
             const uploadTimestamp = Date.now();
+            const nuevosDocs = [];
+
+            // 1) Carga directa: el frontend sube los PDF a SharePoint y envía
+            //    el manifiesto en `archivosSubidos` (JSON).
+            let archivosSubidos = [];
+            if (Array.isArray(req.body.archivosSubidos)) {
+                archivosSubidos = req.body.archivosSubidos;
+            } else if (typeof req.body.archivosSubidos === 'string') {
+                try {
+                    const parsed = JSON.parse(req.body.archivosSubidos);
+                    archivosSubidos = Array.isArray(parsed) ? parsed : [];
+                } catch {
+                    return res.status(400).json({
+                        success: false,
+                        msg: 'Manifiesto de documentos inválido'
+                    });
+                }
+            }
+
+            if (archivosSubidos.length > MAX_FILES) {
+                return res.status(400).json({
+                    success: false,
+                    msg: 'Demasiados archivos en una petición'
+                });
+            }
+
+            for (const a of archivosSubidos) {
+                if (!esNombrePdfValido(a?.nombre) || !esNombrePdfValido(a?.nombreOriginal)) {
+                    return res.status(400).json({
+                        success: false,
+                        msg: 'El archivo no es un PDF válido'
+                    });
+                }
+            }
+
+            if (archivosSubidos.length > 0) {
+                // VULN-014: validar el contenido real de cada PDF ya subido.
+                for (const a of archivosSubidos) {
+                    const descarga = await sharePointService.downloadFile(
+                        proveedor.RazonSocial,
+                        a.nombre
+                    );
+                    if (!descarga) {
+                        return res.status(400).json({
+                            success: false,
+                            msg: 'El archivo no es un PDF válido'
+                        });
+                    }
+                    const buffer = Buffer.isBuffer(descarga) ? descarga : Buffer.from(descarga);
+                    if (!esBufferPdfReal(buffer)) {
+                        return res.status(400).json({
+                            success: false,
+                            msg: 'El archivo no es un PDF válido'
+                        });
+                    }
+                    if (contieneContenidoActivo(buffer)) {
+                        return res.status(400).json({
+                            success: false,
+                            msg: 'El archivo contiene contenido no permitido'
+                        });
+                    }
+                }
+
+                nuevosDocs.push(...archivosSubidos.map((a) => ({
+                    tipo: a.tipo || 'Documento adjunto',
+                    nombre: a.nombre,
+                    nombreOriginal: a.nombreOriginal,
+                    url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(a.nombre)}`
+                })));
+            }
+
+            // 2) Multipart: se mantiene el soporte existente.
             if (req.files && req.files.length > 0) {
                 // VULN-014: validar tipo/tamaño/contenido real antes de guardar.
                 for (const file of req.files) {
@@ -1912,7 +2012,8 @@ const httpProveedor = {
                         return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
                     }
                 }
-                nuevosDocs = req.files.map((file, index) => {
+
+                nuevosDocs.push(...req.files.map((file, index) => {
                     const nombreSeguro = sanitizeFileName(file.originalname);
                     const nombreGuardado = `${uploadTimestamp}-${index}-${nombreSeguro}`;
                     // Buscar el tipo correspondiente en tiposDocumentos según el indice
@@ -1922,15 +2023,20 @@ const httpProveedor = {
                         tipo: tipo,
                         nombre: nombreGuardado,
                         nombreOriginal: file.originalname,
-                        url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${proveedor.RazonSocial}/documentos/${encodeURIComponent(nombreGuardado)}`
+                        url: `${process.env.BACKEND_URL || `https://${req.get('host')}`}/api/proveedor/${encodeURIComponent(proveedor.RazonSocial)}/documentos/${encodeURIComponent(nombreGuardado)}`
                     };
-                });
+                }));
             }
 
             // Combinar documentos existentes + nuevos
-            const todosDocs = nuevosDocs;
+            const tiposNuevos = new Set(nuevosDocs.map((doc) => doc.tipo));
+            const todosDocs = [
+                ...existingDocs.filter((doc) => !tiposNuevos.has(doc.tipo)),
+                ...nuevosDocs
+            ];
 
-            // Actualizar el proveedor y cambiar estado a "Actualizado"
+            // Actualizar el proveedor y dejarlo pendiente de revisión del oficial.
+            // Solo aprobarPreRegistro cambia el estado a "Actualizado".
             const updateData = {
                 ...datosFinales,
                 CorreoElectronico,
@@ -1948,7 +2054,7 @@ const httpProveedor = {
                 CorreoElectronicoResponsable,
                 TipoProveedor,
                 Documentos: todosDocs,
-                estadoProveedor: "Actualizado",
+                estadoProveedor: "Pendiente Actualización",
                 tokenActualizacion: null, // Eliminar token (uso único)
                 tokenActualizacionExpiracion: null,
                 fechaActualización: new Date().toISOString()
@@ -1981,7 +2087,7 @@ const httpProveedor = {
             res.status(200).json({
                 success: true,
                 data: proveedorActualizado,
-                msg: "Datos actualizados exitosamente"
+                msg: "Datos enviados para revisión del oficial de cumplimiento"
             });
 
         } catch (error) {

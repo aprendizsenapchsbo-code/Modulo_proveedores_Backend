@@ -1,5 +1,6 @@
 import axios from "axios";
 import authService from "./authService.js";
+import { MAX_FILE_SIZE_BYTES } from "../config/uploadLimits.js";
 
 /* Servicio para gestionar documentos en el SharePoint, se encarga de crear carpetas y de subir los documentos */
 
@@ -630,9 +631,15 @@ class SharePointService {
             headers: {
                 Authorization: `Bearer ${token}`
             },
-            responseType: 'arraybuffer'
+            responseType: 'arraybuffer',
+            maxContentLength: MAX_FILE_SIZE_BYTES,
+            maxBodyLength: MAX_FILE_SIZE_BYTES
         });
-        return response.data;
+        const buffer = Buffer.from(response.data);
+        if (buffer.length > MAX_FILE_SIZE_BYTES) {
+            throw new Error('El archivo descargado supera el tamaño máximo permitido');
+        }
+        return buffer;
     }
 
     // Obtener el ID de la carpeta 'API Documentos Proveedores Prueba'
