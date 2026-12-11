@@ -1,241 +1,263 @@
-import ExcelJs from 'exceljs';
+import writeXlsxFile from 'write-excel-file/node';
+
+// Neutraliza prefijos de fórmula para mitigar Excel Formula Injection (CWE-1236).
+export function neutralizarFormulaExcel(valor = '') {
+  const texto = String(valor ?? '');
+  return /^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto;
+}
 
 // Convertimos las fechas (Date, ISO string, timestamp) a texto legible en Excel.
 function formatearFecha(valor) {
   if (!valor) return '';
   const fecha = valor instanceof Date ? valor : new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return String(valor);
-  return fecha.toLocaleString('es-CO', { timeZone: 'America/Bogota' });
+  if (Number.isNaN(fecha.getTime())) return neutralizarFormulaExcel(valor);
+  return neutralizarFormulaExcel(fecha.toLocaleString('es-CO', { timeZone: 'America/Bogota' }));
 }
 
-// Convertimos booleanos/valores varios a texto legible
+// Convertimos booleanos/valores varios a texto legible.
 function formatearValor(valor) {
   if (valor === null || valor === undefined) return '';
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
-  if (Array.isArray(valor)) return valor.length ? JSON.stringify(valor) : '';
-  if (typeof valor === 'object') return JSON.stringify(valor);
-  return String(valor);
+  if (Array.isArray(valor)) return valor.length ? neutralizarFormulaExcel(JSON.stringify(valor)) : '';
+  if (typeof valor === 'object') return neutralizarFormulaExcel(JSON.stringify(valor));
+  return neutralizarFormulaExcel(valor);
 }
 
-// Convertimos un arreglo de documentos a texto legible para una celda
+// Convertimos un arreglo de documentos a texto legible para una celda.
 function formatearDocumentos(documentos) {
   if (!Array.isArray(documentos) || documentos.length === 0) return '';
-  return documentos.map((doc, i) => {
+  const resumen = documentos.map((doc, i) => {
     const tipo = doc?.tipo || 'Documento';
     const nombre = doc?.nombreOriginal || doc?.nombre || 'Sin nombre';
     const fecha = formatearFecha(doc?.fechaCarga);
     return `${i + 1}. ${tipo}: ${nombre}${fecha ? ` (${fecha})` : ''}`;
-  })
-  .join(' | ');
+  }).join(' | ');
+  return neutralizarFormulaExcel(resumen);
 }
 
-// Convertimos accionistas/socios a texto legible para una celda (resumen)
+// Convertimos accionistas/socios a texto legible para una celda (resumen).
 function formatearAccionistas(accionistas) {
   if (!Array.isArray(accionistas) || accionistas.length === 0) return '';
-  return accionistas.map((s, i) => {
+  const resumen = accionistas.map((s, i) => {
     const nombre = s?.RazonSocialNombre || 'Sin nombre';
     const tipo = s?.TipoPersonaSocio || '';
     const id = s?.TipoNumeroIdentificacion || '';
     const part = s?.Participacion ?? '';
     const bfs = Array.isArray(s?.BeneficiariosFinales) ? s.BeneficiariosFinales.length : 0;
     return `${i + 1}. ${nombre}${tipo ? ` [${tipo}]` : ''}${id ? ` - ${id}` : ''}${part !== '' ? ` - ${part}%` : ''}${bfs ? ` - BF: ${bfs}` : ''}`;
-  })
-  .join(' | ');
+  }).join(' | ');
+  return neutralizarFormulaExcel(resumen);
 }
 
-// Aplicamos estilo al encabezado de una hoja.
-function estilizarEncabezado(sheet, totalColumnas) {
-  const fila = sheet.getRow(1);
-  fila.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  fila.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3454D1' } };
-  fila.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-  fila.height = 22;
-  sheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: totalColumnas }
+function construirHoja(sheetName, columnas, registros) {
+  const filaEncabezado = columnas.map((col) => ({
+    value: col.header,
+    type: String,
+    fontWeight: 'bold',
+    textColor: '#FFFFFF',
+    backgroundColor: '#3454D1',
+    align: 'center',
+    alignVertical: 'center',
+    wrap: true,
+    height: 22,
+  }));
+
+  const filasDatos = registros.map((reg) =>
+    columnas.map((col) => {
+      const val = reg[col.key];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        return { value: val, type: Number, alignVertical: 'top', wrap: true };
+      }
+      return { value: String(val ?? ''), type: String, alignVertical: 'top', wrap: true };
+    })
+  );
+
+  return {
+    sheet: sheetName,
+    data: [filaEncabezado, ...filasDatos],
+    columns: columnas.map((c) => ({ width: c.width })),
+    stickyRowsCount: 1,
+    autoFilter: {
+      from: { row: 1, column: 1 },
+      to: { row: 1, column: columnas.length },
+    },
   };
-  sheet.views = [{ state: 'frozen', ySplit: 1 }];
 }
+
+const COLUMNAS_PROVEEDORES = [
+  { header: 'Razón Social', key: 'RazonSocial', width: 35 },
+  { header: 'Nombre Comercial', key: 'NombreComercial', width: 30 },
+  { header: 'Tipo de Contribuyente', key: 'TipoContribuyente', width: 22 },
+  { header: 'Tipo de Empresa', key: 'TipoEmpresa', width: 18 },
+  { header: 'Tipo de Proveedor', key: 'TipoProveedor', width: 28 },
+  { header: 'País', key: 'Pais', width: 16 },
+  { header: 'Tipo de Documento', key: 'TipoDocumentoProveedor', width: 22 },
+  { header: 'NIT / Identificación', key: 'NIT', width: 20 },
+  { header: 'DV', key: 'DV', width: 8 },
+  { header: 'Departamento', key: 'Departamento', width: 20 },
+  { header: 'Ciudad', key: 'Ciudad', width: 20 },
+  { header: 'Dirección de Notificación', key: 'DireccionNotificacion', width: 35 },
+  { header: 'Actividad Económica CIIU', key: 'ActividadEconomicaCIIU', width: 14 },
+  { header: 'Correo Electrónico Principal', key: 'CorreoElectronico', width: 32 },
+  { header: 'Teléfono', key: 'Telefono', width: 18 },
+
+  { header: 'Representante Legal - Nombre', key: 'NombreRepresentante', width: 30 },
+  { header: 'Representante Legal - Tipo Documento', key: 'TipoDocumentoRepresentante', width: 20 },
+  { header: 'Representante Legal - No. Identificación', key: 'NumeroIdentificacion', width: 20 },
+  { header: 'Representante Legal - Teléfono', key: 'TelefonoRepresentante', width: 18 },
+  { header: 'Representante Legal - Correo', key: 'CorreoElectronicoRepresentante', width: 30 },
+
+  { header: 'Representante Comercial - Nombre', key: 'NombreRepresentanteComercial', width: 30 },
+  { header: 'Representante Comercial - Cargo', key: 'CargoRepresentanteComercial', width: 22 },
+  { header: 'Representante Comercial - Teléfono', key: 'TelefonoRepresentanteComercial', width: 18 },
+  { header: 'Representante Comercial - Correo', key: 'CorreoElectronicoRepresentanteComercial', width: 30 },
+
+  { header: 'Responsable Facturación - Nombre', key: 'NombresApellidosResponsable', width: 30 },
+  { header: 'Responsable Facturación - Cargo', key: 'CargoResponsableFacturacion', width: 22 },
+  { header: 'Responsable Facturación - Correo', key: 'CorreoElectronicoResponsable', width: 30 },
+
+  { header: 'Persona Contable - Nombre', key: 'PersonaContactoContable', width: 30 },
+  { header: 'Persona Contable - Teléfono', key: 'PersonaContactoContableTelefono', width: 18 },
+  { header: 'Persona Contable - Correo', key: 'PersonaContactoContableCorreo', width: 30 },
+
+  { header: 'Retención Renta', key: 'RetencionRenta', width: 14 },
+  { header: 'Tarifa Renta (%)', key: 'TarifaRenta', width: 14 },
+  { header: 'Responsable IVA', key: 'ResponsableIVA', width: 14 },
+  { header: 'Retención IVA', key: 'RetencionIVA', width: 14 },
+  { header: 'Tarifa IVA (%)', key: 'TarifaIVA', width: 14 },
+  { header: 'Retención ICA', key: 'RetencionICA', width: 14 },
+  { header: 'Tarifa ICA (%)', key: 'TarifaICA', width: 14 },
+
+  { header: 'Cuenta Contable por Pagar', key: 'CuentaContablePorPagar', width: 22 },
+  { header: 'Cuenta Contable por Cobrar', key: 'CuentaContablePorCobrar', width: 22 },
+  { header: 'Cuenta Contable por Anticipos', key: 'CuentaContablePorAnticipos', width: 22 },
+
+  { header: 'Banco', key: 'Tesoreria_NombreBanco', width: 24 },
+  { header: 'Tipo de Cuenta Bancaria', key: 'Tesoreria_TipoCuentaBancaria', width: 18 },
+  { header: 'Número de Cuenta Bancaria', key: 'Tesoreria_NumeroCuentaBancaria', width: 24 },
+  { header: 'Código SWIFT', key: 'Tesoreria_CodigoSwift', width: 16 },
+  { header: 'Código ABA', key: 'Tesoreria_CodigoABA', width: 16 },
+
+  { header: 'Estado del Proveedor', key: 'estadoProveedor', width: 22 },
+  { header: 'Fecha de Registro', key: 'fecha_registro', width: 22 },
+  { header: 'Fecha Aprobación', key: 'fechaAprobacion', width: 22 },
+  { header: 'Fecha Debida Diligencia', key: 'fecha_debida_diligencia', width: 22 },
+  { header: 'Próxima Actualización', key: 'proxima_actualizacion', width: 22 },
+  { header: 'Días para Vencimiento', key: 'dias_para_vencimiento', width: 14 },
+  { header: 'Estado de Alerta', key: 'estado_alerta', width: 16 },
+  { header: 'Preaviso 30 días Enviado', key: 'preaviso_30_dias_enviado', width: 16 },
+
+  { header: 'Tiene Accionistas/Socios >=5%', key: 'TieneAccionistas5', width: 16 },
+  { header: 'Accionistas/Socios (resumen)', key: 'AccionistasSociosResumen', width: 60 },
+  { header: 'Documentos Adjuntos (Resumen)', key: 'DocumentosResumen', width: 60 },
+];
+
+const COLUMNAS_ACCIONISTAS = [
+  { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
+  { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
+  { header: 'Tipo Contribuyente', key: 'TipoContribuyente', width: 20 },
+  { header: 'No. Socio', key: 'NoSocio', width: 10 },
+  { header: 'Socio - Razón Social/Nombre', key: 'SocioNombre', width: 32 },
+  { header: 'Socio - Tipo Persona', key: 'SocioTipoPersona', width: 18 },
+  { header: 'Socio - Tipo/Número Identificación', key: 'SocioIdentificacion', width: 28 },
+  { header: 'Socio - Fecha Expedición', key: 'SocioFechaExpedicion', width: 16 },
+  { header: 'Socio - Participación (%)', key: 'SocioParticipacion', width: 14 },
+  { header: 'Socio - Dirección', key: 'SocioDireccion', width: 30 },
+  { header: 'Socio - Ciudad', key: 'SocioCiudad', width: 20 },
+  { header: 'No. Beneficiario Final', key: 'NoBF', width: 12 },
+  { header: 'BF - Nombre Persona Natural', key: 'BFNombre', width: 30 },
+  { header: 'BF - Tipo/Número Identificación', key: 'BFIdentificacion', width: 28 },
+  { header: 'BF - Estructura Titularidad/Control', key: 'BFEstructura', width: 30 },
+  { header: 'BF - Participación (%)', key: 'BFParticipacion', width: 14 },
+  { header: 'BF - Dirección', key: 'BFDireccion', width: 30 },
+  { header: 'BF - Ciudad/País', key: 'BFCiudadPais', width: 22 },
+];
+
+const COLUMNAS_DOCUMENTOS = [
+  { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
+  { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
+  { header: 'Tipo Documento', key: 'TipoDocumento', width: 35 },
+  { header: 'Nombre Original', key: 'NombreOriginal', width: 40 },
+  { header: 'Nombre Archivo', key: 'NombreArchivo', width: 40 },
+  { header: 'Fecha de Carga', key: 'FechaCarga', width: 22 },
+];
 
 export async function generarReporteProveedoresXlsx(proveedores = []) {
-  const workbook = new ExcelJs.Workbook();
-  workbook.creator = 'Sistema de Gestión de Proveedores';
-  workbook.created = new Date();
+  const filasProveedores = proveedores.map((p) => ({
+    RazonSocial: formatearValor(p.RazonSocial),
+    NombreComercial: formatearValor(p.NombreComercial),
+    TipoContribuyente: formatearValor(p.TipoContribuyente),
+    TipoEmpresa: formatearValor(p.TipoEmpresa),
+    TipoProveedor: formatearValor(p.TipoProveedor === 'Otro' ? (p.OtroTipoProveedor || p.TipoProveedor) : p.TipoProveedor),
+    Pais: formatearValor(p.Pais),
+    TipoDocumentoProveedor: formatearValor(p.TipoDocumentoProveedor),
+    NIT: formatearValor(p.NIT || p.NumeroIdentificacion),
+    DV: formatearValor(p.DV),
+    Departamento: formatearValor(p.Departamento),
+    Ciudad: formatearValor(p.Ciudad),
+    DireccionNotificacion: formatearValor(p.DireccionNotificacion),
+    ActividadEconomicaCIIU: formatearValor(p.ActividadEconomicaCIIU),
+    CorreoElectronico: formatearValor(p.CorreoElectronico),
+    Telefono: formatearValor(p.Telefono),
 
-  // HOJA 1: PROVEEDORES
-  const sheet = workbook.addWorksheet('Proveedores');
+    NombreRepresentante: formatearValor(p.NombreRepresentante),
+    TipoDocumentoRepresentante: formatearValor(p.TipoDocumentoRepresentante),
+    NumeroIdentificacion: formatearValor(p.NumeroIdentificacion || p.DocumentoRepresentante),
+    TelefonoRepresentante: formatearValor(p.TelefonoRepresentante),
+    CorreoElectronicoRepresentante: formatearValor(p.CorreoElectronicoRepresentante),
 
-  sheet.columns = [
-    { header: 'Razón Social', key: 'RazonSocial', width: 35 },
-    { header: 'Nombre Comercial', key: 'NombreComercial', width: 30 },
-    { header: 'Tipo de Contribuyente', key: 'TipoContribuyente', width:  22},
-    { header: 'Tipo de Empresa', key: 'TipoEmpresa', width: 18 },
-    { header: 'Tipo de Proveedor', key: 'TipoProveedor', width: 28 },
-    { header: 'País', key: 'Pais', width: 16 },
-    { header: 'Tipo de Documento', key: 'TipoDocumentoProveedor', width: 22 },
-    { header: 'NIT / Identificación', key: 'NIT', width: 20 },
-    { header: 'DV', key: 'DV', width: 8 },
-    { header: 'Departamento', key: 'Departamento', width: 20 },
-    { header: 'Ciudad', key: 'Ciudad', width: 20 },
-    { header: 'Dirección de Notificación', key: 'DireccionNotificacion', width: 35 },
-    { header: 'Actividad Económica CIIU', key: 'ActividadEconomicaCIIU', width: 14 },
-    { header: 'Correo Electrónico Principal', key: 'CorreoElectronico', width: 32 },
-    { header: 'Teléfono', key: 'Telefono', width: 18 },
+    NombreRepresentanteComercial: formatearValor(p.NombreRepresentanteComercial),
+    CargoRepresentanteComercial: formatearValor(p.CargoRepresentanteComercial),
+    TelefonoRepresentanteComercial: formatearValor(p.TelefonoRepresentanteComercial),
+    CorreoElectronicoRepresentanteComercial: formatearValor(p.CorreoElectronicoRepresentanteComercial),
 
-    { header: 'Representante Legal - Nombre', key: 'NombreRepresentante', width: 30 },
-    { header: 'Representante Legal - Tipo Documento', key: 'TipoDocumentoRepresentante', width: 20 },
-    { header: 'Representante Legal - No. Identificación', key: 'NumeroIdentificacion', width: 20 },
-    { header: 'Representante Legal - Teléfono', key: 'TelefonoRepresentante', width: 18 },
-    { header: 'Representante Legal - Correo', key: 'CorreoElectronicoRepresentante', width: 30 },
+    NombresApellidosResponsable: formatearValor(p.NombresApellidosResponsable),
+    CargoResponsableFacturacion: formatearValor(p.CargoResponsableFacturacion),
+    CorreoElectronicoResponsable: formatearValor(p.CorreoElectronicoResponsable),
 
-    { header: 'Representante Comercial - Nombre', key: 'NombreRepresentanteComercial', width: 30 },
-    { header: 'Representante Comercial - Cargo', key: 'CargoRepresentanteComercial', width: 22 },
-    { header: 'Representante Comercial - Teléfono', key: 'TelefonoRepresentanteComercial', width: 18 },
-    { header: 'Representante Comercial - Correo', key: 'CorreoElectronicoRepresentanteComercial', width: 30 },
+    PersonaContactoContable: formatearValor(p.PersonaContactoContable),
+    PersonaContactoContableTelefono: formatearValor(p.PersonaContactoContableTelefono),
+    PersonaContactoContableCorreo: formatearValor(p.PersonaContactoContableCorreo),
 
-    { header: 'Responsable Facturación - Nombre', key: 'NombresApellidosResponsable', width: 30 },
-    { header: 'Responsable Facturación - Cargo', key: 'CargoResponsableFacturacion', width: 22 },
-    { header: 'Responsable Facturación - Correo', key: 'CorreoElectronicoResponsable', width: 30 },
+    RetencionRenta: formatearValor(p.RetencionRenta),
+    TarifaRenta: formatearValor(p.TarifaRenta),
+    ResponsableIVA: formatearValor(p.ResponsableIVA),
+    RetencionIVA: formatearValor(p.RetencionIVA),
+    TarifaIVA: formatearValor(p.TarifaIVA),
+    RetencionICA: formatearValor(p.RetencionICA),
+    TarifaICA: formatearValor(p.TarifaICA),
 
-    { header: 'Persona Contable - Nombre', key: 'PersonaContactoContable', width: 30 },
-    { header: 'Persona Contable - Teléfono', key: 'PersonaContactoContableTelefono', width: 18 },
-    { header: 'Persona Contable - Correo', key: 'PersonaContactoContableCorreo', width: 30 },
+    CuentaContablePorPagar: formatearValor(p.CuentaContablePorPagar),
+    CuentaContablePorCobrar: formatearValor(p.CuentaContablePorCobrar),
+    CuentaContablePorAnticipos: formatearValor(p.CuentaContablePorAnticipos),
 
-    { header: 'Retención Renta', key: 'RetencionRenta', width: 14 },
-    { header: 'Tarifa Renta (%)', key: 'TarifaRenta', width: 14 },
-    { header: 'Responsable IVA', key: 'ResponsableIVA', width: 14 },
-    { header: 'Retención IVA', key: 'RetencionIVA', width: 14 },
-    { header: 'Tarifa IVA (%)', key: 'TarifaIVA', width: 14 },
-    { header: 'Retención ICA', key: 'RetencionICA', width: 14 },
-    { header: 'Tarifa ICA (%)', key: 'TarifaICA', width: 14 },
+    Tesoreria_NombreBanco: formatearValor(p.Tesoreria_NombreBanco),
+    Tesoreria_TipoCuentaBancaria: formatearValor(p.Tesoreria_TipoCuentaBancaria),
+    Tesoreria_NumeroCuentaBancaria: formatearValor(p.Tesoreria_NumeroCuentaBancaria),
+    Tesoreria_CodigoSwift: formatearValor(p.Tesoreria_CodigoSwift),
+    Tesoreria_CodigoABA: formatearValor(p.Tesoreria_CodigoABA),
 
-    { header: 'Cuenta Contable por Pagar', key: 'CuentaContablePorPagar', width: 22 },
-    { header: 'Cuenta Contable por Cobrar', key: 'CuentaContablePorCobrar', width: 22 },
-    { header: 'Cuenta Contable por Anticipos', key: 'CuentaContablePorAnticipos', width: 22 },
+    estadoProveedor: formatearValor(p.estadoProveedor),
+    fecha_registro: formatearFecha(p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial),
+    fechaAprobacion: formatearFecha(p.fechaAprobacion),
+    fecha_debida_diligencia: formatearFecha(p.fecha_debida_diligencia),
+    proxima_actualizacion: formatearFecha(p.proxima_actualizacion),
+    dias_para_vencimiento: formatearValor(p.dias_para_vencimiento),
+    estado_alerta: formatearValor(p.estado_alerta),
+    preaviso_30_dias_enviado: formatearValor(p.preaviso_30_dias_enviado),
 
-    { header: 'Banco', key: 'Tesoreria_NombreBanco', width: 24 },
-    { header: 'Tipo de Cuenta Bancaria', key: 'Tesoreria_TipoCuentaBancaria', width: 18 },
-    { header: 'Número de Cuenta Bancaria', key: 'Tesoreria_NumeroCuentaBancaria', width: 24 },
-    { header: 'Código SWIFT', key: 'Tesoreria_CodigoSwift', width: 16 },
-    { header: 'Código ABA', key: 'Tesoreria_CodigoABA', width: 16 },
+    TieneAccionistas5: formatearValor(p.TieneAccionistas5),
+    AccionistasSociosResumen: formatearAccionistas(p.AccionistasSocios),
+    DocumentosResumen: formatearDocumentos(p.Documentos),
+  }));
 
-    { header: 'Estado del Proveedor', key: 'estadoProveedor', width: 22 },
-    { header: 'Fecha de Registro', key: 'fecha_registro', width: 22 },
-    { header: 'Fecha Aprobación', key: 'fechaAprobacion', width: 22 },
-    { header: 'Fecha Debida Diligencia', key: 'fecha_debida_diligencia', width: 22 },
-    { header: 'Próxima Actualización', key: 'proxima_actualizacion', width: 22 },
-    { header: 'Días para Vencimiento', key: 'dias_para_vencimiento', width: 14 },
-    { header: 'Estado de Alerta', key: 'estado_alerta', width: 16 },
-    { header: 'Preaviso 30 días Enviado', key: 'preaviso_30_dias_enviado', width: 16 },
-
-    { header: 'Tiene Accionistas/Socios >=5%', key: 'TieneAccionistas5', width: 16 },
-    { header: 'Accionistas/Socios (resumen)', key: 'AccionistasSociosResumen', width: 60 },
-    { header: 'Documentos Adjuntos (Resumen)', key: 'DocumentosResumen', width: 60 },
-  ];
-
-  estilizarEncabezado(sheet, sheet.columns.length);
-
-  for (const p of proveedores) {
-    const row = sheet.addRow({
-      RazonSocial: formatearValor(p.RazonSocial),
-      NombreComercial: formatearValor(p.NombreComercial),
-      TipoContribuyente: formatearValor(p.TipoContribuyente),
-      TipoEmpresa: formatearValor(p.TipoEmpresa),
-      TipoProveedor: formatearValor(p.TipoProveedor === 'Otro' ? (p.OtroTipoProveedor || p.TipoProveedor) : p.TipoProveedor),
-      Pais: formatearValor(p.Pais),
-      TipoDocumentoProveedor: formatearValor(p.TipoDocumentoProveedor),
-      NIT: formatearValor(p.NIT || p.NumeroIdentificacion),
-      DV: formatearValor(p.DV),
-      Departamento: formatearValor(p.Departamento),
-      Ciudad: formatearValor(p.Ciudad),
-      DireccionNotificacion: formatearValor(p.DireccionNotificacion),
-      ActividadEconomicaCIIU: formatearValor(p.ActividadEconomicaCIIU),
-      CorreoElectronico: formatearValor(p.CorreoElectronico),
-      Telefono: formatearValor(p.Telefono),
-
-      NombreRepresentante: formatearValor(p.NombreRepresentante),
-      TipoDocumentoRepresentante: formatearValor(p.TipoDocumentoRepresentante),
-      NumeroIdentificacion: formatearValor(p.NumeroIdentificacion || p.DocumentoRepresentante),
-      TelefonoRepresentante: formatearValor(p.TelefonoRepresentante),
-      CorreoElectronicoRepresentante: formatearValor(p.CorreoElectronicoRepresentante),
-
-      NombreRepresentanteComercial: formatearValor(p.NombreRepresentanteComercial),
-      CargoRepresentanteComercial: formatearValor(p.CargoRepresentanteComercial),
-      TelefonoRepresentanteComercial: formatearValor(p.TelefonoRepresentanteComercial),
-      CorreoElectronicoRepresentanteComercial: formatearValor(p.CorreoElectronicoRepresentanteComercial),
-
-      NombresApellidosResponsable: formatearValor(p.NombresApellidosResponsable),
-      CargoResponsableFacturacion: formatearValor(p.CargoResponsableFacturacion),
-      CorreoElectronicoResponsable: formatearValor(p.CorreoElectronicoResponsable),
-
-      PersonaContactoContable: formatearValor(p.PersonaContactoContable),
-      PersonaContactoContableTelefono: formatearValor(p.PersonaContactoContableTelefono),
-      PersonaContactoContableCorreo: formatearValor(p.PersonaContactoContableCorreo),
-
-      RetencionRenta: formatearValor(p.RetencionRenta),
-      TarifaRenta: formatearValor(p.TarifaRenta),
-      ResponsableIVA: formatearValor(p.ResponsableIVA),
-      RetencionIVA: formatearValor(p.RetencionIVA),
-      TarifaIVA: formatearValor(p.TarifaIVA),
-      RetencionICA: formatearValor(p.RetencionICA),
-      TarifaICA: formatearValor(p.TarifaICA),
-
-      CuentaContablePorPagar: formatearValor(p.CuentaContablePorPagar),
-      CuentaContablePorCobrar: formatearValor(p.CuentaContablePorCobrar),
-      CuentaContablePorAnticipos: formatearValor(p.CuentaContablePorAnticipos),
-
-      Tesoreria_NombreBanco: formatearValor(p.Tesoreria_NombreBanco),
-      Tesoreria_TipoCuentaBancaria: formatearValor(p.Tesoreria_TipoCuentaBancaria),
-      Tesoreria_NumeroCuentaBancaria: formatearValor(p.Tesoreria_NumeroCuentaBancaria),
-      Tesoreria_CodigoSwift: formatearValor(p.Tesoreria_CodigoSwift),
-      Tesoreria_CodigoABA: formatearValor(p.Tesoreria_CodigoABA),
-
-      estadoProveedor: formatearValor(p.estadoProveedor),
-      fecha_registro: formatearFecha(p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial),
-      fechaAprobacion: formatearFecha(p.fechaAprobacion),
-      fecha_debida_diligencia: formatearFecha(p.fecha_debida_diligencia),
-      proxima_actualizacion: formatearFecha(p.proxima_actualizacion),
-      dias_para_vencimiento: formatearValor(p.dias_para_vencimiento),
-      estado_alerta: formatearValor(p.estado_alerta),
-      preaviso_30_dias_enviado: formatearValor(p.preaviso_30_dias_enviado),
-
-      TieneAccionistas5: formatearValor(p.TieneAccionistas5),
-      AccionistasSociosResumen: formatearAccionistas(p.AccionistasSocios),
-      DocumentosResumen: formatearDocumentos(p.Documentos),
-    });
-    row.alignment = { vertical: 'top', wrapText: true };
-  }
-
-  // HOJA 2: ACCIONISTAS / SOCIOS / BENEFICIARIOS FINALES
-  const sheetAcc = workbook.addWorksheet('Accionistas_Socios');
-  sheetAcc.columns = [
-    { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
-    { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
-    { header: 'Tipo Contribuyente', key: 'TipoContribuyente', width: 20 },
-    { header: 'No. Socio', key: 'NoSocio', width: 10 },
-    { header: 'Socio - Razón Social/Nombre', key: 'SocioNombre', width: 32 },
-    { header: 'Socio - Tipo Persona', key: 'SocioTipoPersona', width: 18 },
-    { header: 'Socio - Tipo/Número Identificación', key: 'SocioIdentificacion', width: 28 },
-    { header: 'Socio - Fecha Expedición', key: 'SocioFechaExpedicion', width: 16 },
-    { header: 'Socio - Participación (%)', key: 'SocioParticipacion', width: 14 },
-    { header: 'Socio - Dirección', key: 'SocioDireccion', width: 30 },
-    { header: 'Socio - Ciudad', key: 'SocioCiudad', width: 20 },
-    { header: 'No. Beneficiario Final', key: 'NoBF', width: 12 },
-    { header: 'BF - Nombre Persona Natural', key: 'BFNombre', width: 30 },
-    { header: 'BF - Tipo/Número Identificación', key: 'BFIdentificacion', width: 28 },
-    { header: 'BF - Estructura Titularidad/Control', key: 'BFEstructura', width: 30 },
-    { header: 'BF - Participación (%)', key: 'BFParticipacion', width: 14 },
-    { header: 'BF - Dirección', key: 'BFDireccion', width: 30 },
-    { header: 'BF - Ciudad/País', key: 'BFCiudadPais', width: 22 },
-  ];
-  estilizarEncabezado(sheetAcc, sheetAcc.columns.length);
-
+  const filasAccionistas = [];
   for (const p of proveedores) {
     const socios = Array.isArray(p.AccionistasSocios) ? p.AccionistasSocios : [];
     socios.forEach((s, idxSocio) => {
       const bfs = Array.isArray(s?.BeneficiariosFinales) ? s.BeneficiariosFinales : [];
       if (bfs.length === 0) {
-        const row = sheetAcc.addRow({
+        filasAccionistas.push({
           RazonSocialProveedor: formatearValor(p.RazonSocial),
           NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
           TipoContribuyente: formatearValor(p.TipoContribuyente),
@@ -248,12 +270,11 @@ export async function generarReporteProveedoresXlsx(proveedores = []) {
           SocioDireccion: formatearValor(s?.Direccion),
           SocioCiudad: formatearValor(s?.Ciudad),
         });
-        row.alignment = { vertical: 'top', wrapText: true };
         return;
       }
 
       bfs.forEach((bf, idxBf) => {
-        const row = sheetAcc.addRow({
+        filasAccionistas.push({
           RazonSocialProveedor: formatearValor(p.RazonSocial),
           NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
           TipoContribuyente: formatearValor(p.TipoContribuyente),
@@ -273,27 +294,15 @@ export async function generarReporteProveedoresXlsx(proveedores = []) {
           BFDireccion: formatearValor(bf?.Direccion),
           BFCiudadPais: formatearValor(bf?.CiudadPais),
         });
-        row.alignment = { vertical: 'top', wrapText: true };
       });
     });
   }
 
-  // HOJA 3: DOCUMENTOS
-  const sheetDocs = workbook.addWorksheet('Documentos');
-  sheetDocs.columns = [
-    { header: 'Razón Social Proveedor', key: 'RazonSocialProveedor', width: 35 },
-    { header: 'NIT / Identificación Proveedor', key: 'NitProveedor', width: 22 },
-    { header: 'Tipo Documento', key: 'TipoDocumento', width: 35 },
-    { header: 'Nombre Original', key: 'NombreOriginal', width: 40 },
-    { header: 'Nombre Archivo', key: 'NombreArchivo', width: 40 },
-    { header: 'Fecha de Carga', key: 'FechaCarga', width: 22 },
-  ];
-  estilizarEncabezado(sheetDocs, sheetDocs.columns.length);
-
+  const filasDocumentos = [];
   for (const p of proveedores) {
     const docs = Array.isArray(p.Documentos) ? p.Documentos : [];
     for (const doc of docs) {
-      const row = sheetDocs.addRow({
+      filasDocumentos.push({
         RazonSocialProveedor: formatearValor(p.RazonSocial),
         NitProveedor: formatearValor(p.NIT || p.NumeroIdentificacion),
         TipoDocumento: formatearValor(doc?.tipo),
@@ -301,11 +310,16 @@ export async function generarReporteProveedoresXlsx(proveedores = []) {
         NombreArchivo: formatearValor(doc?.nombre),
         FechaCarga: formatearFecha(doc?.fechaCarga),
       });
-      row.alignment = { vertical: 'top', wrapText: true };
     }
   }
 
-  return workbook.xlsx.writeBuffer();
+  const hojas = [
+    construirHoja('Proveedores', COLUMNAS_PROVEEDORES, filasProveedores),
+    construirHoja('Accionistas_Socios', COLUMNAS_ACCIONISTAS, filasAccionistas),
+    construirHoja('Documentos', COLUMNAS_DOCUMENTOS, filasDocumentos),
+  ];
+
+  return writeXlsxFile(hojas).toBuffer();
 }
 
 export function obtenerNombreReporteProveedores() {
