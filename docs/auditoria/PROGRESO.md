@@ -1,7 +1,7 @@
 # Progreso de la corrección
-- Última VULN hecha: H-07 JSON inválido 400 y errores por responderError (backend, commit `d5955c1`)
+- Última VULN hecha: H-08 PII/cabeceras fuera de logs (backend, commit `026f23c`)
 - En curso: ninguna
-- Siguiente paso: continuar con H-08, H-09, H-10; luego frontend H-11, H-12.
+- Siguiente paso: continuar con H-09, H-10; luego frontend H-11, H-12.
 - Bloqueos: quedan cambios sin commit previos (backend: `tests/datos-proveedor-tesoreria.test.js`; frontend: trabajo de evaluación). `controllers/proveedores.js` se commiteó en H-02 mezclado con trabajo previo (decisión del usuario, opción 2).
 - Rama y último commit (backend / frontend): fix/vulnerabilidades 4c5e30c / fix/frontend-seguridad 86c9879
 - Modelo usado (si lo sabes): Iceman Free
@@ -114,3 +114,4 @@
 | 2026-12-11 | H-02 | Hecho | 4c5e30c | Iceman Free | `solicitarUrlsCarga`: tope máximo de tamaño y rechazo si la razón social ya pertenece a otro proveedor en pre-registro (IDOR carpeta). `downloadFile`: límite de tamaño de descarga. Test `tests/solicitar-urls-h02.test.js`. Backend 109/109. Nota: commit incluyó cambios previos en `controllers/proveedores.js` (opción 2 del usuario). |
 | 2026-12-11 | H-06 | Hecho | cc4533d | Iceman Free | URLs de documentos usan `BACKEND_URL` (sin fallback a `req.get('host')` en producción). Helper `obtenerBaseUrlBackend`. Test `tests/urls-documentos-host.test.js`. Backend 110/110. |
 | 2026-12-11 | H-07 | Hecho | d5955c1 | Iceman Free | `JSON.parse(datosProveedor)` malformado devuelve 400; catches 500 directos migrados a `responderError`. Test `tests/datos-proveedor-json-invalido.test.js`. Backend 111/111. |
+| 2026-12-11 | H-08 | Hecho | 026f23c | Iceman Free | Se quitaron logs de NIT/email/nombre/rol y cabeceras/data de errores de carga. Test `tests/logs-pii-h08.test.js`. Backend 114/114. |
