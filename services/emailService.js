@@ -230,6 +230,8 @@ export const enviarCorreoAprobacion = async (proveedor) => {
         CorreoElectronico,
     } = proveedor
 
+    const ccAprobacion = process.env.EMAIL_APROBACION_CC;
+
     const html = `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h2 style="color: #28a745;">✅ ¡Registro Aprobado!</h2>
@@ -260,12 +262,14 @@ export const enviarCorreoAprobacion = async (proveedor) => {
                 </p>
                 </div>
             `;
-    await sendEmail(CorreoElectronico, 'Registro aprobado como proveedor', html);
+    await sendEmail(CorreoElectronico, 'Registro aprobado como proveedor', html, null, ccAprobacion);
 };
 
 export const enviarCorreoAprobacionActualizacion = async (proveedor) => {
     try {
         const { RazonSocial, NIT, NombreRepresentante, CorreoElectronico } = proveedor;
+
+        const ccAprobacion = process.env.EMAIL_APROBACION_CC;
 
         const html = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -297,8 +301,8 @@ export const enviarCorreoAprobacionActualizacion = async (proveedor) => {
                     </p>
             </div>
         `;
-        await sendEmail(CorreoElectronico, 'Actualización de datos aprobada', html);
-        console.log('Correo de aprobación de actualización enviado a:', CorreoElectronico)
+        await sendEmail(CorreoElectronico, 'Actualización de datos aprobada', html, null, ccAprobacion);
+        // console.log('Correo de aprobación de actualización enviado a:', CorreoElectronico)
     } catch (error) {
         console.error('Error al enviar correo de aprobación de actualización:', error.message);
         throw error;

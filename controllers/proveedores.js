@@ -16,6 +16,8 @@ import {
 } from '../utils/catalogos.js';
 import { normalizarRol, ROLES } from '../middlewares/validar-jwt.js';
 import { generarReporteProveedoresXlsx, obtenerNombreReporteProveedores } from '../utils/reporteVariablesAuditoria.js'
+import { sanitizarObjetoProveedor } from '../utils/sanitizarCampos.js';
+import { normalizarResponsabilidadesTributariasRUT } from '../utils/responsabilidadesRUT.js';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -121,13 +123,13 @@ const ETIQUETAS_CAMPOS = {
     Tesoreria_CodigoSwift: 'Código SWIFT',
     Tesoreria_CodigoABA: 'Código ABA',
     TipoEmpresa: 'Tipo de empresa',
-    BeneficiarioFinal: 'Beneficiario final',
+    /* BeneficiarioFinal: 'Beneficiario final',
     RetencionRenta: 'Retención de renta',
     TarifaRenta: 'Tarifa de retención de renta',
     RetencionIVA: 'Retención de IVA',
     TarifaIVA: 'Tarifa de retención de IVA',
     RetencionICA: 'Retención de ICA',
-    TarifaICA: 'Tarifa de retención de ICA',
+    TarifaICA: 'Tarifa de retención de ICA', */
     TieneAccionistas5: 'Accionistas o socios con participación >= 5%',
     AccionistasSocios: 'Accionistas o socios'
 };
@@ -136,19 +138,19 @@ const TIPOS_EMPRESA = ['Pública', 'Privada', 'Mixta'];
 
 const limpiarTexto = (valor) => String(valor ?? '').trim();
 
-function normalizarSiNo(valor) {
+/* function normalizarSiNo(valor) {
     const v = limpiarTexto(valor).toLowerCase();
     if (v === 'sí' || v === 'si' || v === 'true' || v === '1') return 'Sí';
     if (v === 'no' || v === 'false' || v === '0') return 'No';
     return null;
-}
+} */
 
-function normalizarTarifa(retencion, tarifa) {
+/* function normalizarTarifa(retencion, tarifa) {
     if (retencion !== 'Sí') return null;
     if (tarifa === '' || tarifa === null || tarifa === undefined) return null;
     const n = Number(String(tarifa).replace(',', '.'));
     return Number.isFinite(n) ? n : null;
-}
+} */
 
 function normalizarTextoOpcional(valor) {
     const v = limpiarTexto(valor);
@@ -284,13 +286,14 @@ function normalizarDatosProveedor(datos = {}) {
     const esPJ = tipoContribuyente === 'Persona Jurídica';
     const razonSocial = limpiarTexto(datos.RazonSocial);
 
-    const retencionRenta = normalizarSiNo(datos.RetencionRenta);
+    /* const retencionRenta = normalizarSiNo(datos.RetencionRenta);
     const retencionIVA = normalizarSiNo(datos.RetencionIVA);
-    const retencionICA = normalizarSiNo(datos.RetencionICA);
+    const retencionICA = normalizarSiNo(datos.RetencionICA); */
     const { TieneAccionistas5, AccionistasSocios } = normalizarAccionistasSocios(datos, esPJ);
 
     const base = {
         Pais: limpiarTexto(datos.Pais),
+        CodigoPais: limpiarTexto(datos.CodigoPais),
         TipoContribuyente: tipoContribuyente,
         TipoDocumentoProveedor: tipoDocumento,
         NIT: limpiarTexto(datos.NIT),
@@ -299,7 +302,9 @@ function normalizarDatosProveedor(datos = {}) {
         NombreComercial: limpiarTexto(datos.NombreComercial),
         DireccionNotificacion: limpiarTexto(datos.DireccionNotificacion),
         Departamento: esColombia ? normalizarDepartamento(datos.Departamento) : null,
+        CodigoDepartamento: esColombia ? limpiarTexto(datos.CodigoDepartamento) : '',
         Ciudad: limpiarTexto(datos.Ciudad),
+        CodigoMunicipio: esColombia ? limpiarTexto(datos.CodigoMunicipio) : '',
         Telefono: limpiarTexto(datos.Telefono),
         PersonaContactoContable: limpiarTexto(datos.PersonaContactoContable),
         PersonaContactoContableTelefono: limpiarTexto(datos.PersonaContactoContableTelefono),
@@ -318,7 +323,7 @@ function normalizarDatosProveedor(datos = {}) {
 
         // Req. 2
         TipoEmpresa: esPJ ? limpiarTexto(datos.TipoEmpresa) : null,
-        BeneficiarioFinal: esPJ
+        /* BeneficiarioFinal: esPJ
             ? limpiarTexto(datos.BeneficiarioFinal)
             : (limpiarTexto(datos.BeneficiarioFinal) || razonSocial || null),
         RetencionRenta: retencionRenta,
@@ -326,7 +331,7 @@ function normalizarDatosProveedor(datos = {}) {
         RetencionIVA: retencionIVA,
         TarifaIVA: normalizarTarifa(retencionIVA, datos.TarifaIVA),
         RetencionICA: retencionICA,
-        TarifaICA: normalizarTarifa(retencionICA, datos.TarifaICA),
+        TarifaICA: normalizarTarifa(retencionICA, datos.TarifaICA), */
 
         // Req. 3
         TieneAccionistas5,
@@ -391,7 +396,7 @@ function validarDatosProveedor(datos, opciones = {}) {
 
     // Req. 2
     if (esPJ) exigir('TipoEmpresa');
-    ['RetencionRenta', 'RetencionIVA', 'RetencionICA'].forEach(exigir);
+    /* ['RetencionRenta', 'RetencionIVA', 'RetencionICA'].forEach(exigir); */
 
     // Req. 3
     if (esPJ) exigir('TieneAccionistas5');
@@ -415,8 +420,21 @@ function validarDatosProveedor(datos, opciones = {}) {
         return { ok: false, msg: 'El tipo de identificación no es válido para el país' };
     }
 
-    if (esColombia && !DEPARTAMENTOS_COLOMBIA.includes(datos.Departamento)) {
-        return { ok: false, msg: 'El departamento no es válido' };
+    if (esColombia) {
+        const deptoCanonico = normalizarDepartamento(datos.Departamento);
+        const claveDepto = (v) => String(v ?? '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const valido = DEPARTAMENTOS_COLOMBIA.some((d) => claveDepto(d) === claveDepto(deptoCanonico));
+        if (!valido) {
+            return { ok: false, msg: 'El departamento no es válido' };
+        }
+        // Mantener nombre enviado (formato seleccionado) para trazabilidad visual
+        datos.Departamento = String(datos.Departamento || deptoCanonico).trim();
     }
 
     if (datos.NIT.length > 40) {
@@ -524,7 +542,7 @@ function validarDatosProveedor(datos, opciones = {}) {
         return { ok: false, msg: 'El tipo de empresa no es válido' };
     }
 
-    const validarRetencion = (campoSiNo, campoTarifa, etiqueta) => {
+    /* const validarRetencion = (campoSiNo, campoTarifa, etiqueta) => {
         const v = datos[campoSiNo];
         if (v !== 'Sí' && v !== 'No') {
             return `El campo ${etiqueta} debe ser Sí o No`;
@@ -548,7 +566,7 @@ function validarDatosProveedor(datos, opciones = {}) {
     ]) {
         const err = validarRetencion(c, t, e);
         if (err) return { ok: false, msg: err };
-    }
+    } */
 
     // Req. 3
     if (esPJ) {
@@ -1206,8 +1224,6 @@ const httpProveedor = {
             }
 
             console.log('Nuevo Pre-registro de proveedor');
-            console.log(`Email: ${correoNormalizado}`);
-            console.log(`CC: ${ccEmail}`)
 
             // Generar el token unico
             const crypto = await import('node:crypto');
@@ -1414,6 +1430,7 @@ const httpProveedor = {
             const CAMPOS_PERMITIDOS = [
                 'Pais', 'NIT', 'DV', 'RazonSocial', 'DireccionNotificacion',
                 'Telefono', 'Ciudad',
+                'CodigoPais', 'CodigoDepartamento', 'CodigoMunicipio',
                 'NombreRepresentante', 'TipoDocumentoRepresentante',
                 'NumeroIdentificacion', 'TelefonoRepresentante',
                 'CorreoElectronicoRepresentante',
@@ -1428,17 +1445,22 @@ const httpProveedor = {
                 'Tesoreria_NumeroCuentaBancaria', 'Tesoreria_TipoCuentaBancaria',
                 'Tesoreria_NombreBanco', 'Tesoreria_CodigoSwift', 'Tesoreria_CodigoABA',
                 // Req. 2 y 3
-                'TipoEmpresa', 'BeneficiarioFinal',
+                'ResponsabilidadesTributariasRUT',
+                'TipoEmpresa', /* 'BeneficiarioFinal',
                 'RetencionRenta', 'TarifaRenta',
                 'ResponsableIVA',
                 'RetencionIVA', 'TarifaIVA',
-                'RetencionICA', 'TarifaICA',
+                'RetencionICA', 'TarifaICA', */
                 'TieneAccionistas5', 'AccionistasSocios',
                 'AutorizaDatosPersonales', 'AutorizaConflictos'
             ];
-            const datos = Object.fromEntries(
+            const datos = sanitizarObjetoProveedor(Object.fromEntries(
                 Object.entries(datosCrudos || {}).filter(([k]) => CAMPOS_PERMITIDOS.includes(k))
-            );
+            ));
+
+            const rutResp = normalizarResponsabilidadesTributariasRUT(datos.ResponsabilidadesTributariasRUT);
+            if (!rutResp.ok) return res.status(400).json({ success: false, msg: rutResp.msg });
+            datos.ResponsabilidadesTributariasRUT = rutResp.value; // "05, 48, 52" o null
 
             // VULN-007: no se registran los datos ni el token.
             console.log('Completando registro:');
@@ -1713,12 +1735,18 @@ const httpProveedor = {
                 return res.status(400).json({ success: false, msg: preparado.msg });
             }
 
+            if (datosActualizar.ResponsabilidadesTributariasRUT !== undefined) {
+                const rutResp = normalizarResponsabilidadesTributariasRUT(datosActualizar.ResponsabilidadesTributariasRUT);
+                if (!rutResp.ok) return res.status(400).json({ success: false, msg: rutResp.msg });
+                datosActualizar.ResponsabilidadesTributariasRUT = rutResp.value;
+            }
+
             // Preparar objeto de actualización
-            const updateData = {
+            const updateData = sanitizarObjetoProveedor({
                 ...datosActualizar,
                 ...preparado.datos,
                 updateAt: new Date().toISOString()
-            }
+            });
 
             //Procesar archivos si se enviaron
             /*let filesWithBuffers = null;
@@ -1887,6 +1915,15 @@ const httpProveedor = {
                 TipoProveedor,
             } = proveedorData;
 
+            proveedorData = sanitizarObjetoProveedor(proveedorData);
+
+            let responsabilidadesTributariasRUTFinal = proveedor.ResponsabilidadesTributariasRUT ?? null;
+            if (proveedorData.ResponsabilidadesTributariasRUT !== undefined) {
+                const rutResp = normalizarResponsabilidadesTributariasRUT(proveedorData.ResponsabilidadesTributariasRUT);
+                if (!rutResp.ok) return res.status(400).json({ success: false, msg: rutResp.msg });
+                responsabilidadesTributariasRUTFinal = rutResp.value;
+            }
+
             // Usar la razón social actual si no se envía una nueva
             const razonSocialFinal = nuevaRazonSocial || proveedor.RazonSocial;
 
@@ -2052,6 +2089,7 @@ const httpProveedor = {
                 CargoResponsableFacturacion,
                 CorreoElectronicoResponsable,
                 TipoProveedor,
+                ResponsabilidadesTributariasRUT: responsabilidadesTributariasRUTFinal,
                 Documentos: todosDocs,
                 estadoProveedor: "Pendiente Actualización",
                 tokenActualizacion: null, // Eliminar token (uso único)

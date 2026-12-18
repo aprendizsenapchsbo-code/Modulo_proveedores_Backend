@@ -29,18 +29,18 @@ const httpUser = {
     4. Genera JWT
     5. Devulve token
     */
-   
+
     login: async (req, res) => {
         try {
             const { email, password } = req.body
-   
+
             if (!email || !password) {
                 return res.status(400).json({
-                   success: false,
-                   msg: "Email y password son obligatorios"
+                    success: false,
+                    msg: "Email y password son obligatorios"
                 });
             }
-   
+
             console.log('Intento de login');
 
            /*  // Obtener IDs necesarios
@@ -328,16 +328,18 @@ const httpUser = {
                 });
             }
 
-            // VULN-003: un no admin no puede cambiar campos sensibles
-            // (rol, activo, requiereActivacion, tokenActivacion, passwordHash).
-            // Lista blanca mínima: solo puede cambiar su propio nombre.
-            const datosActualizar = esAdmin ? { ...(req.body || {}) } : {};
-            if (!esAdmin && req.body && typeof req.body.nombre === 'string') {
-                datosActualizar.nombre = req.body.nombre;
-            }
-            if (esAdmin && datosActualizar.rol !== undefined) {
-                const rolNormalizado = normalizarRol(datosActualizar.rol);
-                datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
+            // VULN-003: lista blanca estricta para evitar mass assignment.
+            // Admin: solo campos administrativos permitidos. No-admin: solo su nombre.
+            const datosActualizar = {};
+            if (esAdmin) {
+                if (req.body && typeof req.body.nombre === 'string') datosActualizar.nombre = req.body.nombre;
+                if (req.body && req.body.rol !== undefined) {
+                    const rolNormalizado = normalizarRol(req.body.rol);
+                    datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
+                }
+                if (req.body && typeof req.body.activo === 'boolean') datosActualizar.activo = req.body.activo;
+            } else {
+                if (req.body && typeof req.body.nombre === 'string') datosActualizar.nombre = req.body.nombre;
             }
 
             console.log('Actualizando usuario');

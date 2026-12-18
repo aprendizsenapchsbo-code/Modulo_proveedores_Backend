@@ -229,7 +229,7 @@ describe('VULN-011: completarRegistro con lista blanca', () => {
     expect(ficha.Tesoreria_NombreRazonSocial).toBe('Proveedor Uno SAS');
     expect(ficha.Tesoreria_Direccion).toBe('Calle 1');
     expect(ficha.Tesoreria_Pais).toBe('Colombia');
-    expect(ficha.Tesoreria_Ciudad).toBe('Bogotá');
+    expect(ficha.Tesoreria_Ciudad).toBe('Bogota');
   });
 
   it('exige SWIFT para proveedores del exterior', async () => {

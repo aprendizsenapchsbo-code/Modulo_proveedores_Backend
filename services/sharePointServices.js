@@ -619,7 +619,6 @@ class SharePointService {
         const token = await authService.getAccessToken();
         const encoded = await this.encodedPath(filePath)
         const url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/content`;
-        console.log('🔍 URL de descarga:', url);
 
         const response = await axios.get(url, {
             headers: {

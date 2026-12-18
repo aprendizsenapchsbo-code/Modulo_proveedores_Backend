@@ -160,4 +160,35 @@ describe('VULN-003: PUT /api/usuario/:email (anti escalada de rol)', () => {
       expect.objectContaining({ rol: 'administradores' })
     );
   });
+
+  it('un admin NO puede inyectar campos sensibles por mass assignment', async () => {
+    const token = firmarToken('admin@example.test', 'admin');
+    const response = await request(app)
+      .put('/api/usuario/usuario@example.test')
+      .set('x-token', token)
+      .send({
+        nombre: 'Usuario Editado',
+        rol: 'administradores',
+        activo: false,
+        passwordHash: 'hash-falso',
+        tokenActivacion: 'token-falso',
+        tokenActivacionExpiracion: '2099-01-01T00:00:00.000Z',
+        requiereActivacion: true,
+        creadoPor: 'otro@x.com',
+        createAt: '2000-01-01T00:00:00.000Z'
+      });
+
+    expect(response.status).toBe(200);
+    const llamada = usersServices.updateUser.mock.calls[0];
+    expect(llamada[0]).toBe('usuario@example.test');
+    expect(llamada[1]).toEqual({
+      nombre: 'Usuario Editado',
+      rol: 'administradores',
+      activo: false
+    });
+    expect(llamada[1].passwordHash).toBeUndefined();
+    expect(llamada[1].tokenActivacion).toBeUndefined();
+    expect(llamada[1].tokenActivacionExpiracion).toBeUndefined();
+    expect(llamada[1].requiereActivacion).toBeUndefined();
+  });
 });

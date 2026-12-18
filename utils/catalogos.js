@@ -66,10 +66,24 @@ const ALIAS_DEPARTAMENTOS = {
     'Bogotá D.C': 'Bogotá D.C.',
     'Bogotá DC': 'Bogotá D.C.',
     'Bogota DC': 'Bogotá D.C.',
+    'San Andres': 'San Andrés y Providencia',
+    'San andres': 'San Andrés y Providencia',
     'San Andres y Providencia': 'San Andrés y Providencia',
     'Norte Santander': 'Norte de Santander',
+    'Norte de santander': 'Norte de Santander',
+    'N de santander': 'Norte de Santander',
+    'N. de santander': 'Norte de Santander',
+    'N. DE SANTANDER': 'Norte de Santander',
     'Valle': 'Valle del Cauca'
 };
+
+const clave = (v) => String(v ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export function normalizarDepartamento(valor) {
     const limpio = String(valor ?? '').trim().replace(/\s+/g, ' ');
@@ -80,5 +94,15 @@ export function normalizarDepartamento(valor) {
     );
     if (exacto) return exacto;
 
-    return ALIAS_DEPARTAMENTOS[limpio] || limpio;
+    const porAlias = ALIAS_DEPARTAMENTOS[limpio];
+    if (porAlias) return porAlias;
+
+    const porClave = DEPARTAMENTOS_COLOMBIA.find((d) => clave(d) === clave(limpio));
+    if (porClave) return porClave;
+
+    // Aceptar nombres DANE por clave (Bogota, San andres, N de santander, etc.)
+    const aliasPorClave = Object.entries(ALIAS_DEPARTAMENTOS).find(([k]) => clave(k) === clave(limpio));
+    if (aliasPorClave) return aliasPorClave[1];
+
+    return limpio;
 }

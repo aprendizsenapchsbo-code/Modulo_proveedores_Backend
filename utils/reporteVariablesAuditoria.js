@@ -1,5 +1,27 @@
 import writeXlsxFile from 'write-excel-file/node';
 
+// Función de calculo para dias y estado
+function calcularDiasParaVencimiento(proximaActualizacion, ahora = new Date()) {
+  if (!proximaActualizacion) return null;
+  const limite = new Date(proximaActualizacion);
+  if (Number.isNaN(limite.getTime())) return null;
+
+  const inicioHoy = new Date(ahora);
+  inicioHoy.setHours(0, 0, 0, 0);
+
+  const inicioLimite = new Date(limite);
+  inicioLimite.setHours(0, 0, 0, 0);
+
+  const msPorDia = 24 * 60 * 60 * 1000;
+  return Math.ceil((inicioLimite.getTime() - inicioHoy.getTime()) / msPorDia);
+}
+
+function calcularEstadoAlerta(diasParaVencimiento) {
+  if (diasParaVencimiento === null || diasParaVencimiento === undefined) return null;
+  return diasParaVencimiento <= 0 ? 'Vencido' : 'Vigente'
+}
+
+
 // Neutraliza prefijos de fórmula para mitigar Excel Formula Injection (CWE-1236).
 export function neutralizarFormulaExcel(valor = '') {
   const texto = String(valor ?? '');
@@ -13,6 +35,7 @@ function formatearFecha(valor) {
   if (Number.isNaN(fecha.getTime())) return neutralizarFormulaExcel(valor);
   return neutralizarFormulaExcel(fecha.toLocaleString('es-CO', { timeZone: 'America/Bogota' }));
 }
+
 
 // Convertimos booleanos/valores varios a texto legible.
 function formatearValor(valor) {
@@ -91,13 +114,17 @@ const COLUMNAS_PROVEEDORES = [
   { header: 'Tipo de Empresa', key: 'TipoEmpresa', width: 18 },
   { header: 'Tipo de Proveedor', key: 'TipoProveedor', width: 28 },
   { header: 'País', key: 'Pais', width: 16 },
+  { header: 'Código País', key: 'CodigoPais', width: 12 },
   { header: 'Tipo de Documento', key: 'TipoDocumentoProveedor', width: 22 },
   { header: 'NIT / Identificación', key: 'NIT', width: 20 },
   { header: 'DV', key: 'DV', width: 8 },
   { header: 'Departamento', key: 'Departamento', width: 20 },
+  { header: 'Código Departamento', key: 'CodigoDepartamento', width: 14 },
   { header: 'Ciudad', key: 'Ciudad', width: 20 },
+  { header: 'Código Municipio/Ciudad', key: 'CodigoMunicipio', width: 16 },
   { header: 'Dirección de Notificación', key: 'DireccionNotificacion', width: 35 },
   { header: 'Actividad Económica CIIU', key: 'ActividadEconomicaCIIU', width: 14 },
+  { header: 'Responsabilidades Tributarias RUT', key: 'ResponsabilidadesTributariasRUT', width: 40 },
   { header: 'Correo Electrónico Principal', key: 'CorreoElectronico', width: 32 },
   { header: 'Teléfono', key: 'Telefono', width: 18 },
 
@@ -182,74 +209,84 @@ const COLUMNAS_DOCUMENTOS = [
   { header: 'Fecha de Carga', key: 'FechaCarga', width: 22 },
 ];
 
-export async function generarReporteProveedoresXlsx(proveedores = []) {
-  const filasProveedores = proveedores.map((p) => ({
-    RazonSocial: formatearValor(p.RazonSocial),
-    NombreComercial: formatearValor(p.NombreComercial),
-    TipoContribuyente: formatearValor(p.TipoContribuyente),
-    TipoEmpresa: formatearValor(p.TipoEmpresa),
-    TipoProveedor: formatearValor(p.TipoProveedor === 'Otro' ? (p.OtroTipoProveedor || p.TipoProveedor) : p.TipoProveedor),
-    Pais: formatearValor(p.Pais),
-    TipoDocumentoProveedor: formatearValor(p.TipoDocumentoProveedor),
-    NIT: formatearValor(p.NIT || p.NumeroIdentificacion),
-    DV: formatearValor(p.DV),
-    Departamento: formatearValor(p.Departamento),
-    Ciudad: formatearValor(p.Ciudad),
-    DireccionNotificacion: formatearValor(p.DireccionNotificacion),
-    ActividadEconomicaCIIU: formatearValor(p.ActividadEconomicaCIIU),
-    CorreoElectronico: formatearValor(p.CorreoElectronico),
-    Telefono: formatearValor(p.Telefono),
+export async function generarReporteProveedoresXlsx(proveedores = [])
+{
+  const filasProveedores = proveedores.map((p) => {
+    const diasCalculados = calcularDiasParaVencimiento(p.proxima_actualizacion, new Date());
+    const estadoAlertaCalculado = calcularEstadoAlerta(diasCalculados);
+    
+    return {
+      RazonSocial: formatearValor(p.RazonSocial),
+      NombreComercial: formatearValor(p.NombreComercial),
+      TipoContribuyente: formatearValor(p.TipoContribuyente),
+      TipoEmpresa: formatearValor(p.TipoEmpresa),
+      TipoProveedor: formatearValor(p.TipoProveedor === 'Otro' ? (p.OtroTipoProveedor || p.TipoProveedor) : p.TipoProveedor),
+      Pais: formatearValor(p.Pais),
+      CodigoPais: formatearValor(p.CodigoPais),
+      TipoDocumentoProveedor: formatearValor(p.TipoDocumentoProveedor),
+      NIT: formatearValor(p.NIT || p.NumeroIdentificacion),
+      DV: formatearValor(p.DV),
+      Departamento: formatearValor(p.Departamento),
+      CodigoDepartamento: formatearValor(p.CodigoDepartamento),
+      Ciudad: formatearValor(p.Ciudad),
+      CodigoMunicipio: formatearValor(p.CodigoMunicipio),
+      DireccionNotificacion: formatearValor(p.DireccionNotificacion),
+      ActividadEconomicaCIIU: formatearValor(p.ActividadEconomicaCIIU),
+      ResponsabilidadesTributariasRUT: formatearValor(p.ResponsabilidadesTributariasRUT || 'Sin registrar'),
+      CorreoElectronico: formatearValor(p.CorreoElectronico),
+      Telefono: formatearValor(p.Telefono),
 
-    NombreRepresentante: formatearValor(p.NombreRepresentante),
-    TipoDocumentoRepresentante: formatearValor(p.TipoDocumentoRepresentante),
-    NumeroIdentificacion: formatearValor(p.NumeroIdentificacion || p.DocumentoRepresentante),
-    TelefonoRepresentante: formatearValor(p.TelefonoRepresentante),
-    CorreoElectronicoRepresentante: formatearValor(p.CorreoElectronicoRepresentante),
+      NombreRepresentante: formatearValor(p.NombreRepresentante),
+      TipoDocumentoRepresentante: formatearValor(p.TipoDocumentoRepresentante),
+      NumeroIdentificacion: formatearValor(p.NumeroIdentificacion || p.DocumentoRepresentante),
+      TelefonoRepresentante: formatearValor(p.TelefonoRepresentante),
+      CorreoElectronicoRepresentante: formatearValor(p.CorreoElectronicoRepresentante),
 
-    NombreRepresentanteComercial: formatearValor(p.NombreRepresentanteComercial),
-    CargoRepresentanteComercial: formatearValor(p.CargoRepresentanteComercial),
-    TelefonoRepresentanteComercial: formatearValor(p.TelefonoRepresentanteComercial),
-    CorreoElectronicoRepresentanteComercial: formatearValor(p.CorreoElectronicoRepresentanteComercial),
+      NombreRepresentanteComercial: formatearValor(p.NombreRepresentanteComercial),
+      CargoRepresentanteComercial: formatearValor(p.CargoRepresentanteComercial),
+      TelefonoRepresentanteComercial: formatearValor(p.TelefonoRepresentanteComercial),
+      CorreoElectronicoRepresentanteComercial: formatearValor(p.CorreoElectronicoRepresentanteComercial),
 
-    NombresApellidosResponsable: formatearValor(p.NombresApellidosResponsable),
-    CargoResponsableFacturacion: formatearValor(p.CargoResponsableFacturacion),
-    CorreoElectronicoResponsable: formatearValor(p.CorreoElectronicoResponsable),
+      NombresApellidosResponsable: formatearValor(p.NombresApellidosResponsable),
+      CargoResponsableFacturacion: formatearValor(p.CargoResponsableFacturacion),
+      CorreoElectronicoResponsable: formatearValor(p.CorreoElectronicoResponsable),
 
-    PersonaContactoContable: formatearValor(p.PersonaContactoContable),
-    PersonaContactoContableTelefono: formatearValor(p.PersonaContactoContableTelefono),
-    PersonaContactoContableCorreo: formatearValor(p.PersonaContactoContableCorreo),
+      PersonaContactoContable: formatearValor(p.PersonaContactoContable),
+      PersonaContactoContableTelefono: formatearValor(p.PersonaContactoContableTelefono),
+      PersonaContactoContableCorreo: formatearValor(p.PersonaContactoContableCorreo),
 
-    RetencionRenta: formatearValor(p.RetencionRenta),
-    TarifaRenta: formatearValor(p.TarifaRenta),
-    ResponsableIVA: formatearValor(p.ResponsableIVA),
-    RetencionIVA: formatearValor(p.RetencionIVA),
-    TarifaIVA: formatearValor(p.TarifaIVA),
-    RetencionICA: formatearValor(p.RetencionICA),
-    TarifaICA: formatearValor(p.TarifaICA),
+      RetencionRenta: formatearValor(p.RetencionRenta),
+      TarifaRenta: formatearValor(p.TarifaRenta),
+      ResponsableIVA: formatearValor(p.ResponsableIVA),
+      RetencionIVA: formatearValor(p.RetencionIVA),
+      TarifaIVA: formatearValor(p.TarifaIVA),
+      RetencionICA: formatearValor(p.RetencionICA),
+      TarifaICA: formatearValor(p.TarifaICA),
 
-    CuentaContablePorPagar: formatearValor(p.CuentaContablePorPagar),
-    CuentaContablePorCobrar: formatearValor(p.CuentaContablePorCobrar),
-    CuentaContablePorAnticipos: formatearValor(p.CuentaContablePorAnticipos),
+      CuentaContablePorPagar: formatearValor(p.CuentaContablePorPagar),
+      CuentaContablePorCobrar: formatearValor(p.CuentaContablePorCobrar),
+      CuentaContablePorAnticipos: formatearValor(p.CuentaContablePorAnticipos),
 
-    Tesoreria_NombreBanco: formatearValor(p.Tesoreria_NombreBanco),
-    Tesoreria_TipoCuentaBancaria: formatearValor(p.Tesoreria_TipoCuentaBancaria),
-    Tesoreria_NumeroCuentaBancaria: formatearValor(p.Tesoreria_NumeroCuentaBancaria),
-    Tesoreria_CodigoSwift: formatearValor(p.Tesoreria_CodigoSwift),
-    Tesoreria_CodigoABA: formatearValor(p.Tesoreria_CodigoABA),
+      Tesoreria_NombreBanco: formatearValor(p.Tesoreria_NombreBanco),
+      Tesoreria_TipoCuentaBancaria: formatearValor(p.Tesoreria_TipoCuentaBancaria),
+      Tesoreria_NumeroCuentaBancaria: formatearValor(p.Tesoreria_NumeroCuentaBancaria),
+      Tesoreria_CodigoSwift: formatearValor(p.Tesoreria_CodigoSwift),
+      Tesoreria_CodigoABA: formatearValor(p.Tesoreria_CodigoABA),
 
-    estadoProveedor: formatearValor(p.estadoProveedor),
-    fecha_registro: formatearFecha(p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial),
-    fechaAprobacion: formatearFecha(p.fechaAprobacion),
-    fecha_debida_diligencia: formatearFecha(p.fecha_debida_diligencia),
-    proxima_actualizacion: formatearFecha(p.proxima_actualizacion),
-    dias_para_vencimiento: formatearValor(p.dias_para_vencimiento),
-    estado_alerta: formatearValor(p.estado_alerta),
-    preaviso_30_dias_enviado: formatearValor(p.preaviso_30_dias_enviado),
+      estadoProveedor: formatearValor(p.estadoProveedor),
+      fecha_registro: formatearFecha(p.fecha_registro || p.fechaRegistroCompleto || p.fechaRegistroInicial),
+      fechaAprobacion: formatearFecha(p.fechaAprobacion),
+      fecha_debida_diligencia: formatearFecha(p.fecha_debida_diligencia),
+      proxima_actualizacion: formatearFecha(p.proxima_actualizacion),
+      dias_para_vencimiento: formatearValor(diasCalculados),
+      estado_alerta: formatearValor(estadoAlertaCalculado),
+      preaviso_30_dias_enviado: formatearValor(p.preaviso_30_dias_enviado),
 
-    TieneAccionistas5: formatearValor(p.TieneAccionistas5),
-    AccionistasSociosResumen: formatearAccionistas(p.AccionistasSocios),
-    DocumentosResumen: formatearDocumentos(p.Documentos),
-  }));
+      TieneAccionistas5: formatearValor(p.TieneAccionistas5),
+      AccionistasSociosResumen: formatearAccionistas(p.AccionistasSocios),
+      DocumentosResumen: formatearDocumentos(p.Documentos),
+    }
+  });
 
   const filasAccionistas = [];
   for (const p of proveedores) {
