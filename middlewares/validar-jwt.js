@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import usersServices from "../services/usersServices.js";
+import { getJwtSecret, JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM } from "../config/jwt.js";
 
 export const generarJWT = (payload) => {
     return new Promise((resolve, reject) => {
@@ -10,8 +11,8 @@ export const generarJWT = (payload) => {
                 nombre: payload.nombre,
                 rol: payload.rol
             },
-            process.env.JWT_SECRET || 'clavesupersegura',
-            { expiresIn: "1h" },
+            getJwtSecret(),
+            { algorithm: JWT_ALGORITHM, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: "1h" },
             (err, token) => {
                 if(err) {
                     console.log(err);
@@ -35,7 +36,7 @@ export const validarJWT = async (req, res, next) => {
 
     try {
         // Verificar el token y extraer el payload
-        const payload = jwt.verify(token, process.env.JWT_SECRET || 'clavesupersegura');
+        const payload = jwt.verify(token, getJwtSecret(), { algorithms: [JWT_ALGORITHM], issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
 
         // Buscar usuario en SharePoint por email
         /* const siteId = await usersServices.getSiteId();
@@ -51,7 +52,11 @@ export const validarJWT = async (req, res, next) => {
 
         // Adjuntar usuario al request (sin el passwordHash)
         const { passwordHash, ...usuarioSinPassword } = usuario;
-        req.usuario = usuarioSinPassword;
+        // Normalizar rol para compatibilidad con registros existentes.
+        req.usuario = {
+            ...usuarioSinPassword,
+            rol: normalizarRol(usuarioSinPassword.rol)
+        };
         next();
     } catch (error) {
         console.error('Error validando JWT:', error.message);
@@ -62,14 +67,61 @@ export const validarJWT = async (req, res, next) => {
     }
 };
 
-// Middleware para verificar rol de admin
-export const esAdmin = (req, res, next) => {
-    if (req.usuario?.rol === 'admin') {
-        next();
-    } else {
-        res.status(403).json({
+export const ROLES = {
+    ADMINISTRADORES: 'administradores',
+    OFICIAL_CUMPLIMIENTO: 'oficial_cumplimiento',
+    CONSULTA: 'consulta'
+};
+
+export const ROLES_VALIDOS = Object.values(ROLES);
+
+export function normalizarRol(rol) {
+    const r = String(rol || '').trim().toLowerCase();
+    if (r === 'admin' || r === 'administrador' || r === 'administradores') return ROLES.ADMINISTRADORES;
+    if (r === 'oficial_cumplimiento' || r === 'oficial cumplimiento' || r === 'oficialcumplimiento') return ROLES.OFICIAL_CUMPLIMIENTO;
+    if (r === 'consulta') return ROLES.CONSULTA;
+    if (r === 'usuario' || r === 'user') return ROLES.CONSULTA;
+    return r || ROLES.CONSULTA;
+}
+
+export function tieneRol(req, ...rolesPermitidos) {
+    const rol = normalizarRol(req.usuario?.rol);
+    const permitidos = rolesPermitidos.flat().map(normalizarRol);
+    return permitidos.includes(rol);
+}
+
+export function requiereRoles(...rolesPermitidos) {
+    const permitidos = rolesPermitidos.flat().map(normalizarRol);
+    return (req, res, next) => {
+        if (tieneRol(req, permitidos)) return next();
+        const soloAdmin = permitidos.length === 1 && permitidos[0] === ROLES.ADMINISTRADORES;
+        return res.status(403).json({
             success: false,
-            msg: 'Acceso denegado - se requiere permisos de administrador'
+            msg: soloAdmin
+                ? 'Acceso denegado - se requiere permisos de administrador'
+                : 'Acceso denegado - no tienes permisos para esta acción'
+        });
+    };
+}
+
+// Compatibilidad: administradores (y admin legado ya normalizado)
+export const esAdmin = requiereRoles(ROLES.ADMINISTRADORES);
+
+export const puedeAprobarRegistros = requiereRoles(ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO);
+
+export const puedeConsultarProveedores = requiereRoles(
+    ROLES.ADMINISTRADORES,
+    ROLES.OFICIAL_CUMPLIMIENTO,
+    ROLES.CONSULTA
+);
+
+export const bloquearSoloLectura = (req, res, next) => {
+    const rol = normalizarRol(req.usuario?.rol);
+    if (rol === ROLES.CONSULTA) {
+        return res.status(403).json({
+            success: false,
+            msg: 'Acceso denegado - tu rol es de solo lectura'
         });
     }
+    return next();
 };

@@ -1,6 +1,9 @@
 import usersServices from "../services/usersServices.js";
-import crypto from 'crypto';
+import crypto from 'node:crypto';
+import { getJwtSecret, JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM } from "../config/jwt.js";
 import { enviarCorreoBienvenidaUsuario } from "../services/emailService.js";
+import { responderError } from "../utils/errorResponse.js";
+import { normalizarRol, ROLES, ROLES_VALIDOS } from "../middlewares/validar-jwt.js";
 import jwt from 'jsonwebtoken';
 import bcrypt from "bcrypt";
 
@@ -26,20 +29,19 @@ const httpUser = {
     4. Genera JWT
     5. Devulve token
     */
-   
+
     login: async (req, res) => {
         try {
             const { email, password } = req.body
-   
+
             if (!email || !password) {
                 return res.status(400).json({
-                   success: false,
-                   msg: "Email y password son obligatorios"
+                    success: false,
+                    msg: "Email y password son obligatorios"
                 });
             }
-   
+
             console.log('Intento de login');
-            console.log(`Email: ${email}`);
 
            /*  // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -48,8 +50,12 @@ const httpUser = {
             // Buscar usuario en SharePoint
             const usuario = await usersServices.getUserByEmail(email);
     
-            if (!usuario){
-                console.error('Usuario no encontrado');
+            // VULN-010: la cuenta debe existir, estar activa y no requerir
+            // activación, y tener hash. Si no, se responde con el mismo 401
+            // genérico sin revelar por qué. No se bloquea por ausencia del
+            // campo `activo` (registros viejos de SharePoint).
+            if (!usuario || usuario.activo === false || usuario.requiereActivacion === true || !usuario.passwordHash) {
+                console.error('Usuario no encontrado o no activo');
                 return res.status(401).json({
                     success: false,
                     msg: "Email o contraseña incorrectas"
@@ -75,8 +81,8 @@ const httpUser = {
                     nombre: usuario.nombre,
                     rol: usuario.rol
                 },
-                process.env.JWT_SECRET || 'clavesupersegura',
-                { expiresIn: '1h' }
+                getJwtSecret(),
+                { algorithm: JWT_ALGORITHM, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: '1h' }
             );
 
             console.log('Login exitoso');
@@ -93,12 +99,8 @@ const httpUser = {
             });
     
         } catch (error) {
-            console.error('Error al iniciar sesión:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al iniciar sesión",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al iniciar sesión' });
         }
     },
 
@@ -115,19 +117,19 @@ const httpUser = {
 
     createUser: async (req, res) => {
         try {
-            // Verificar que el usuario sea admin
-            if (req.usuario.rol !== 'admin') {
+            // Verificar que el usuario sea administrador
+            if (normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES) {
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
                 });
             }
 
-            const {nombre, email, rol = 'usuario'} = req.body;
+            const {nombre, email, rol = ROLES.CONSULTA} = req.body;
 
-            // validar roles
-            const rolesPermitidos = ['usuario', 'admin'];
-            const rolFinal = rolesPermitidos.includes(rol) ? rol : 'usuario';
+            // validar roles (3 roles + compatibilidad legado admin)
+            const rolNormalizado = normalizarRol(rol);
+            const rolFinal = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
 
             if (!nombre || !email) {
                 return res.status(400).json({
@@ -145,10 +147,7 @@ const httpUser = {
                 });
             }
 
-            console.log('\n Creando nuevo usuario:');
-            console.log(`Email: ${email}`);
-            console.log(`Nombre: ${nombre}`);
-            console.log(`Rol: ${rol}`);
+            console.log('Creando nuevo usuario');
             
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -213,12 +212,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error al crear el usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al crear el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al crear el usuario' });
         }       
     },
 
@@ -233,10 +228,10 @@ const httpUser = {
                 });
             }
 
-            if (password.length < 8) {
+            if (typeof password !== 'string' || password.length < 12) {
                 return res.status(400).json({
                     success: false,
-                    msg: 'La contraseña debe tener máximo 8 caracteres'
+                    msg: 'La contraseña debe tener al menos 12 caracteres'
                 });
             }
 
@@ -284,8 +279,8 @@ const httpUser = {
         try {
             console.log('Obteniendo lista de usuarios');
 
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin'){
+            // Verificar que el usuario sea administrador
+            if(normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -312,12 +307,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error en obtener los usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al buscar los usuarios",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al buscar los usuarios' });
         }
     },
 
@@ -328,18 +319,30 @@ const httpUser = {
             // El ID puede ser el mismo email del usuario
             const { email } = req.params;
 
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin' && req.usuario.email !== email){
+            // Verificar que el usuario sea admin o el propio usuario
+            const esAdmin = normalizarRol(req.usuario.rol) === ROLES.ADMINISTRADORES;
+            if(!esAdmin && req.usuario.email !== email){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
                 });
             }
 
-            const datosActualizar = req.body;
+            // VULN-003: lista blanca estricta para evitar mass assignment.
+            // Admin: solo campos administrativos permitidos. No-admin: solo su nombre.
+            const datosActualizar = {};
+            if (esAdmin) {
+                if (req.body && typeof req.body.nombre === 'string') datosActualizar.nombre = req.body.nombre;
+                if (req.body && req.body.rol !== undefined) {
+                    const rolNormalizado = normalizarRol(req.body.rol);
+                    datosActualizar.rol = ROLES_VALIDOS.includes(rolNormalizado) ? rolNormalizado : ROLES.CONSULTA;
+                }
+                if (req.body && typeof req.body.activo === 'boolean') datosActualizar.activo = req.body.activo;
+            } else {
+                if (req.body && typeof req.body.nombre === 'string') datosActualizar.nombre = req.body.nombre;
+            }
 
-            console.log('Actualizando usuario:');
-            console.log(`Email: ${email}`);
+            console.log('Actualizando usuario');
 
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -370,12 +373,8 @@ const httpUser = {
             });
             
         } catch (error) {
-            console.error('Error al actualizar el usuario:', error.message),
-            res.status(500).json({
-                success: false,
-                msg: "Error al actualizar el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al actualizar el usuario' });
         }
     },
 
@@ -383,8 +382,8 @@ const httpUser = {
     deleteUser: async (req, res) => {
         try {
             const { email } = req.params;
-            // Verificar que el usuario sea admin
-            if(req.usuario.rol !== 'admin'){
+            // Verificar que el usuario sea administrador
+            if(normalizarRol(req.usuario.rol) !== ROLES.ADMINISTRADORES){
                 return res.status(403).json({
                     success: false,
                     msg: 'No tienes permisos para esta acción'
@@ -392,7 +391,6 @@ const httpUser = {
             }
             
             console.log('Eliminando usuario');
-            console.log(`Email: ${email}`)
 
             /* // Obtener IDs necesarios
             const siteId = await usersServices.getSiteId();
@@ -409,12 +407,8 @@ const httpUser = {
             });
 
         } catch (error) {
-            console.error('Error al eliminar el usuario:', error.message);
-            res.status(500).json({
-                success: false,
-                msg: "Error al eliminar el usuario",
-                error: error.message
-            });
+            // VULN-013: sin campo `error` con el detalle interno.
+            return responderError(res, error, { msg: 'Error al eliminar el usuario' });
         }
     }
 };

@@ -4,6 +4,27 @@ import authService from './authService.js';
 import axios from 'axios';
 // import sharePointServices from './sharePointServices.js';
 
+// VULN-012: escape HTML para todo valor dinámico que entra al correo.
+// Evita inyección de etiquetas/enlaces (phishing) desde campos del proveedor.
+export const escapeHtml = (valor = '') => String(valor ?? '').replace(/[&<>"']/g, (c) => {
+    switch (c) {
+        case '&': return '&amp;';
+        case '<': return '&lt;';
+        case '>': return '&gt;';
+        case '"': return '&quot;';
+        case "'": return '&#39;';
+        default: return c;
+    }
+});
+
+// Los correos solo muestran los últimos 4 dígitos de la cuenta bancaria.
+export const enmascararCuenta = (cuenta = '') => {
+    const limpio = String(cuenta ?? '').replace(/\s+/g, '');
+    if (!limpio) return 'N/A';
+    if (limpio.length <= 4) return '****';
+    return `****${limpio.slice(-4)}`;
+};
+
 // Si EMAIL_PROVIDER=graph, usa Graph API; de lo contrario, SMPT (por defecto)
 const EMAIL_PROVIDER = process.env.EMAIL_PROVIDER || 'smtp'
 
@@ -13,7 +34,7 @@ if (EMAIL_PROVIDER === 'smtp') {
     transporter = nodemailer.createTransport({
         host: process.env.EMAIL_HOST || 'smtp.gmail.com',
         port: parseInt(process.env.EMAIL_PORT) || 465,
-        secure: process.env.EMAIL_SECURE || 'true',
+        secure: process.env.EMAIL_SECURE === undefined ? true : process.env.EMAIL_SECURE === 'true',
         auth: {
             user: process.env.EMAIL_USER,
             pass: process.env.EMAIL_PASS
@@ -69,12 +90,12 @@ async function sendEmail(to, subject, htmlBody, from = null, cc = null) {
 
 /* Funciones para enviar correo especificos */
 export const enviarCorreoRegistro = async (CorreoElectronico, token, ccEmail = null) => {
-    console.log('Token: ', token);
     if (!token) {
         throw new Error('Token es requerido para el pre-registro')
     }
 
-    const urlFormulario = getUrlFrontend(`formulario-proveedor/${token}`);
+    const urlFormulario = getUrlFrontend(`#/formulario-proveedor/${token}`);
+    const urlSegura = escapeHtml(urlFormulario);
 
     const html = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -86,13 +107,13 @@ export const enviarCorreoRegistro = async (CorreoElectronico, token, ccEmail = n
     
             <p style="background-color: #f0f0f0; padding: 15px; border-radius: 5px;">
                 Por favor complete el proceso ingresando al siguiente enlace:<br><br>
-                <a href="${urlFormulario}" 
+                <a href="${urlSegura}" 
                 style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
                 Completar Pre-registro
                 </a>
             </p>
     
-            <p><small>${urlFormulario}</small></p>
+            <p><small>${urlSegura}</small></p>
     
             <p>Una vez finalizado, su información será evaluada para continuar con el proceso de vinculación.</p>
     
@@ -119,7 +140,12 @@ export const enviarCorreoRevisionEmpresa = async (proveedor) => {
         DV,
         NombreRepresentante,
         CorreoElectronico,
-        Telefono
+        Telefono,
+        Tesoreria_NumeroCuentaBancaria,
+        Tesoreria_TipoCuentaBancaria,
+        Tesoreria_NombreBanco,
+        Tesoreria_CodigoSwift,
+        Tesoreria_CodigoABA
     } = proveedor
 
     const destinatario = process.env.EMAIL_NOTIFICACION_EMPRESA || process.env.EMAIL_USER;
@@ -134,28 +160,50 @@ export const enviarCorreoRevisionEmpresa = async (proveedor) => {
             <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f9f9f9;">
             <tr style="background-color: #f0f0f0;">
             <td style="padding: 10px; font-weight: bold; width: 30%; border: 1px solid #ddd;">Razón Social:</td>
-                <td style="padding: 10px; border: 1px solid #ddd;">${RazonSocial || 'N/A'}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(RazonSocial || 'N/A')}</td>
                 </tr>
                 <tr>
                 <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">NIT:</td>
-                <td style="padding: 10px; border: 1px solid #ddd;">${NIT || 'N/A'}-${DV || '0'}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(NIT || 'N/A')}-${escapeHtml(DV || '0')}</td>
                 </tr>
                 <tr style="background-color: #f0f0f0;">
                 <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Representante:</td>
-                <td style="padding: 10px; border: 1px solid #ddd;">${NombreRepresentante || 'N/A'}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(NombreRepresentante || 'N/A')}</td>
                 </tr>
                 <tr>
                 <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Email:</td>
-                <td style="padding: 10px; border: 1px solid #ddd;">${CorreoElectronico || 'N/A'}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(CorreoElectronico || 'N/A')}</td>
                 </tr>
                 <tr style="background-color: #f0f0f0;">
                 <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Teléfono:</td>
-                <td style="padding: 10px; border: 1px solid #ddd;">${Telefono || 'N/A'}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Telefono || 'N/A')}</td>
                 </tr>
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Banco:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_NombreBanco || 'N/A')}</td>
+                </tr>
+                <tr style="background-color: #f0f0f0;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Tipo de cuenta:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_TipoCuentaBancaria || 'N/A')}</td>
+                </tr>
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Cuenta bancaria:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(enmascararCuenta(Tesoreria_NumeroCuentaBancaria))}</td>
+                </tr>
+                ${Tesoreria_CodigoSwift ? `
+                <tr style="background-color: #f0f0f0;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">SWIFT / BIC:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_CodigoSwift)}</td>
+                </tr>` : ''}
+                ${Tesoreria_CodigoABA ? `
+                <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Código ABA:</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(Tesoreria_CodigoABA)}</td>
+                </tr>` : ''}
             </table>
             
             <p style="text-align: center; margin: 20px 0;">
-            <a href="${urlAprobacion}" 
+            <a href="${escapeHtml(urlAprobacion)}" 
             style="background-color: #28a745; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
             👉 Ir a Panel de Validación
                 </a>
@@ -182,19 +230,21 @@ export const enviarCorreoAprobacion = async (proveedor) => {
         CorreoElectronico,
     } = proveedor
 
+    const ccAprobacion = process.env.EMAIL_APROBACION_CC;
+
     const html = `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h2 style="color: #28a745;">✅ ¡Registro Aprobado!</h2>
         
-                <p>Estimado(a) <strong>${NombreRepresentante || 'Proveedor'}</strong>,</p>
+                <p>Estimado(a) <strong>${escapeHtml(NombreRepresentante || 'Proveedor')}</strong>,</p>
         
                 <p>Nos complace informarle que su registro como proveedor de <strong>PCH San Bartolomé S.A.S E.S.P.</strong> ha sido <strong>aprobado exitosamente</strong>.</p>
         
                 <div style="background-color: #d4edda; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #28a745;">
                     <strong style="color: #155724;">Datos de su registro:</strong>
                     <ul style="color: #155724; margin: 10px 0;">
-                    <li><strong>Razón Social:</strong> ${RazonSocial || 'N/A'}</li>
-                    <li><strong>NIT:</strong> ${NIT || 'N/A'}</li>
+                    <li><strong>Razón Social:</strong> ${escapeHtml(RazonSocial || 'N/A')}</li>
+                    <li><strong>NIT:</strong> ${escapeHtml(NIT || 'N/A')}</li>
                     <li><strong>Estado:</strong> <span style="background-color: #28a745; color: white; padding: 2px 8px; border-radius: 3px;">Registrado</span></li>
                     </ul>
                 </div>
@@ -212,26 +262,28 @@ export const enviarCorreoAprobacion = async (proveedor) => {
                 </p>
                 </div>
             `;
-    await sendEmail(CorreoElectronico, 'Registro aprobado como proveedor', html);
+    await sendEmail(CorreoElectronico, 'Registro aprobado como proveedor', html, null, ccAprobacion);
 };
 
 export const enviarCorreoAprobacionActualizacion = async (proveedor) => {
     try {
         const { RazonSocial, NIT, NombreRepresentante, CorreoElectronico } = proveedor;
 
+        const ccAprobacion = process.env.EMAIL_APROBACION_CC;
+
         const html = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                     <h2 style="color: #28a745;">✅ ¡Actualización Aprobada!</h2>
                     
-                    <p>Estimado(a) <strong>${NombreRepresentante || 'Proveedor'}</strong>,</p>
+                    <p>Estimado(a) <strong>${escapeHtml(NombreRepresentante || 'Proveedor')}</strong>,</p>
                     
                     <p>Le informamos que la <strong>actualización de sus datos</strong> como proveedor de <strong>PCH San Bartolomé S.A.S E.S.P.</strong> ha sido <strong>aprobada exitosamente</strong>.</p>
                     
                     <div style="background-color: #d4edda; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #28a745;">
                         <strong style="color: #155724;">Datos actualizados:</strong>
                         <ul style="color: #155724; margin: 10px 0;">
-                            <li><strong>Razón Social:</strong> ${RazonSocial || 'N/A'}</li>
-                            <li><strong>NIT:</strong> ${NIT || 'N/A'}</li>
+                            <li><strong>Razón Social:</strong> ${escapeHtml(RazonSocial || 'N/A')}</li>
+                            <li><strong>NIT:</strong> ${escapeHtml(NIT || 'N/A')}</li>
                             <li><strong>Estado:</strong> <span style="background-color: #28a745; color: white; padding: 2px 8px; border-radius: 3px;">Actualizado</span></li>
                         </ul>
                     </div>
@@ -249,8 +301,8 @@ export const enviarCorreoAprobacionActualizacion = async (proveedor) => {
                     </p>
             </div>
         `;
-        await sendEmail(CorreoElectronico, 'Actualización de datos aprobada', html);
-        console.log('Correo de aprobación de actualización enviado a:', CorreoElectronico)
+        await sendEmail(CorreoElectronico, 'Actualización de datos aprobada', html, null, ccAprobacion);
+        // console.log('Correo de aprobación de actualización enviado a:', CorreoElectronico)
     } catch (error) {
         console.error('Error al enviar correo de aprobación de actualización:', error.message);
         throw error;
@@ -274,21 +326,21 @@ export const enviarCorreoRechazar = async (proveedor) => {
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h2 style="color: #d9534f;">⚠️ Pre-registro No Aprobado</h2>
         
-                <p>Estimado(a) <strong>${NombreRepresentante || 'Proveedor'}</strong>,</p>
+                <p>Estimado(a) <strong>${escapeHtml(NombreRepresentante || 'Proveedor')}</strong>,</p>
         
                 <p>Le informamos que, tras la revisión de la información suministrada, su <strong>pre-registro como proveedor de PCH San Bartolomé S.A.S E.S.P.</strong> no ha sido aprobado en esta ocasión.</p>
         
                 <div style="background-color: #f8d7da; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #d9534f;">
                     <strong style="color: #721c24;">Motivo del rechazo:</strong>
                     <p style="color: #721c24; margin: 10px 0;">
-                    ${comentarioAprobacion || 'No se especificó un motivo. Por favor contacte con el departamento de proveedores.'}
+                    ${escapeHtml(comentarioAprobacion || 'No se especificó un motivo. Por favor contacte con el departamento de proveedores.')}
                     </p>
                 </div>
         
                 <strong>Datos de su pre-registro:</strong>
                 <ul style="margin: 10px 0;">
-                    <li><strong>Razón Social:</strong> ${RazonSocial || 'N/A'}</li>
-                    <li><strong>NIT:</strong> ${NIT || 'N/A'}</li>
+                    <li><strong>Razón Social:</strong> ${escapeHtml(RazonSocial || 'N/A')}</li>
+                    <li><strong>NIT:</strong> ${escapeHtml(NIT || 'N/A')}</li>
                     <li><strong>Estado:</strong> <span style="background-color: #d9534f; color: white; padding: 2px 8px; border-radius: 3px;">No Aprobado</span></li>
                 </ul>
         
@@ -316,6 +368,7 @@ export const enviarCorreoActualizacion = async (CorreoElectronico, tokenActualiz
     }
 
     const urlFormulario = getUrlFrontend(`formulario-proveedor/${tokenActualizacion}`);
+    const urlSegura = escapeHtml(urlFormulario);
     const html = `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h2 style="color: #007bff;">📝 Actualización de Información Requerida</h2>
@@ -326,13 +379,13 @@ export const enviarCorreoActualizacion = async (CorreoElectronico, tokenActualiz
         
                 <p style="background-color: #f0f0f0; padding: 15px; border-radius: 5px;">
                     Por favor ingrese al siguiente enlace para actualizar sus datos:<br><br>
-                    <a href="${urlFormulario}" 
+                    <a href="${urlSegura}" 
                     style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
                     Actualizar Información
                     </a>
                 </p>
         
-                <p><small style="color: #666;">${urlFormulario}</small></p>
+                <p><small style="color: #666;">${urlSegura}</small></p>
         
                 <p><strong>¿Qué información debe actualizar?</strong></p>
                 <ul style="color: #666; line-height: 1.8;">
@@ -373,7 +426,7 @@ export const enviarCorreoBienvenidaUsuario = async ({ email, nombre, tokenActiva
                     PCH SAN BARTOLOMÉ S.A.S E.S.P · ACCESO
                 </div>
                 <div style="color:#fff; font-size:26px; font-weight:800; margin-top:6px;">
-                    Tu cuenta está lista, ${nombreCorto}.
+                    Tu cuenta está lista, ${escapeHtml(nombreCorto)}.
                 </div>
             </div>
             <div style="background:#fff; border:1px solid #DAEAD0; border-top:none; padding:30px; border-radius:0 0 14px 14px;">
@@ -381,7 +434,7 @@ export const enviarCorreoBienvenidaUsuario = async ({ email, nombre, tokenActiva
                     Para entrar, define tu contraseña con el botón siguiente (válido 24 horas):
                 </p>
                 <p style="text-align:center; margin:24px 0;">
-                    <a href="${url}" style="background:#3454D1; color:#fff; padding:14px 30px; text-decoration:none; border-radius:10px; font-weight:700; display:inline-block;">
+                    <a href="${escapeHtml(url)}" style="background:#3454D1; color:#fff; padding:14px 30px; text-decoration:none; border-radius:10px; font-weight:700; display:inline-block;">
                         Crear mi contraseña →
                     </a>
                 </p>
@@ -413,15 +466,15 @@ export const enviarCorreoResumenActualizacion = async ({ exitos, fallos, total }
             <table style="width: 100%; border-collapse: collapse; margin-top: 20px; background-color: #f9f9f9;">
                 <tr>
                     <td style="padding: 10px; border: 1px solid #ddd; font-weight: bold;">Total proveedores elegibles</td>
-                    <td style="padding: 10px; border: 1px solid #ddd;">${total}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">${escapeHtml(total)}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; border: 1px solid #ddd; font-weight: bold; color: green;">Enviados con éxito</td>
-                    <td style="padding: 10px; border: 1px solid #ddd; color: green;">${exitos}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd; color: green;">${escapeHtml(exitos)}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; border: 1px solid #ddd; font-weight: bold; color: red;">Fallos</td>
-                    <td style="padding: 10px; border: 1px solid #ddd; color: red;">${fallos}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd; color: red;">${escapeHtml(fallos)}</td>
                 </tr>
             </table>
             <p style="margin-top: 20px; color: #666;">Este es un mensaje automático. No es necesario responder.</p>
@@ -429,4 +482,73 @@ export const enviarCorreoResumenActualizacion = async ({ exitos, fallos, total }
     `
 
     await sendEmail(adminEmail, `Resumen actualización masiva - ${fecha}`, html);
+};
+
+export const enviarCorreoPreavisoDebidaDiligencia = async (proveedor) => {
+    const correo = proveedor?.CorreoElectronico;
+    if (!correo) return;
+
+    const razonSocial = escapeHtml(proveedor?.RazonSocial || 'Proveedor');
+    const proxima = proveedor?.proxima_actualizacion ? new Date(proveedor.proxima_actualizacion) : null;
+    const fechaProxima = proxima && !Number.isNaN(proxima.getTime())
+        ? escapeHtml(proxima.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+        : 'No disponible';
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+            <h2 style="color: #b45309;">⏰ Preaviso de vencimiento de debida diligencia</h2>
+            <p>Estimado(a) proveedor <strong>${razonSocial}</strong>,</p>
+            <p>
+                Le informamos que su debida diligencia está próxima a vencer en <strong>30 días</strong>.
+            </p>
+            <div style="background: #fff7ed; border: 1px solid #fdba74; padding: 14px; border-radius: 8px;">
+                <p style="margin: 0;"><strong>Fecha próxima de actualización:</strong> ${fechaProxima}</p>
+            </div>
+            <p style="margin-top: 16px;">
+                Le recomendamos preparar la información y documentación necesaria para realizar la actualización oportuna cuando reciba la solicitud correspondiente.
+            </p>
+            <p style="color: #666; font-size: 13px;">
+                Este es un mensaje automático. Si tiene dudas, puede responder a este correo.
+            </p>
+            <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;">
+            <p style="color: #666; font-size: 12px;"><strong>PCH San Bartolomé S.A.S E.S.P</strong></p>
+        </div>
+    `;
+
+    await sendEmail(correo, 'Preaviso: su debida diligencia vence en 30 días', html, null, proveedor?.ccEmail || null);
+};
+
+export const enviarCorreoVencimientoDebidaDiligencia = async (proveedor) => {
+    const correo = proveedor?.CorreoElectronico;
+    if (!correo) return;
+
+    const razonSocial = escapeHtml(proveedor?.RazonSocial || 'Proveedor');
+    const proxima = proveedor?.proxima_actualizacion ? new Date(proveedor.proxima_actualizacion) : null;
+    const fechaProxima = proxima && !Number.isNaN(proxima.getTime())
+        ? escapeHtml(proxima.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+        : 'No disponible';
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+            <h2 style="color: #dc2626;">⚠️ Debida diligencia vencida</h2>
+            <p>Estimado(a) proveedor <strong>${razonSocial}</strong>,</p>
+            <p>
+                Su debida diligencia se encuentra <strong>vencida</strong>. Es necesario actualizar su información para mantener su estado al día.
+            </p>
+            <div style="background: #fef2f2; border: 1px solid #fca5a5; padding: 14px; border-radius: 8px;">
+                <p style="margin: 0;"><strong>Fecha de vencimiento (próxima actualización):</strong> ${fechaProxima}</p>
+                <p style="margin: 8px 0 0 0;"><strong>Estado:</strong> Vencido</p>
+            </div>
+            <p style="margin-top: 16px;">
+                Por favor atienda la actualización a la mayor brevedad posible o comuníquese con el área correspondiente si requiere apoyo.
+            </p>
+            <p style="color: #666; font-size: 13px;">
+                Este es un recordatorio automático diario mientras la debida diligencia permanezca vencida.
+            </p>
+            <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;">
+            <p style="color: #666; font-size: 12px;"><strong>PCH San Bartolomé S.A.S E.S.P</strong></p>
+        </div>
+    `;
+
+    await sendEmail(correo, 'Alerta: su debida diligencia se encuentra vencida', html, null, proveedor?.ccEmail || null);
 };

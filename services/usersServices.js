@@ -460,17 +460,14 @@ class UsersService {
     }
     
     async getUsersByActivationToken(token) {
-        console.log(`Buscando token: ${token}`)
+        // VULN-007: no se registra el token. Solo se cuenta cuántos usuarios hay.
         const resultado = await this.getAllUsers();
 
         // Acceder a resultado.data
         const all = Array.isArray(resultado) ? resultado : (resultado.data || [])
         console.log('Usuarios encontrados:', all.length);
 
-        const found = all.find(s => {
-            console.log(`Comparando con: ${s.tokenActivacion}`)
-            return s.tokenActivacion === token
-        });
+        const found = all.find(s => s.tokenActivacion === token);
         if (!found) {
             console.log('Token no encontrado entre todos los usuarios');
         } else {

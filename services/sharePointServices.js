@@ -1,5 +1,6 @@
 import axios from "axios";
 import authService from "./authService.js";
+import { MAX_FILE_SIZE_BYTES } from "../config/uploadLimits.js";
 
 /* Servicio para gestionar documentos en el SharePoint, se encarga de crear carpetas y de subir los documentos */
 
@@ -10,6 +11,38 @@ class SharePointService {
         this.driveId = process.env.SHAREPOINT_ID_SIG;
         this.basePath = process.env.SHAREPOINT_DOCUMENTOS_FOLDER; // Carpeta raiz
         this.suppliersFolder = 'Proveedores' // Subcarpeta para proveedores
+        this.suppliersCacheTtlMs = 45 * 1000; // TTL corto para acelerar dashboard/búsquedas
+        this._suppliersCache = { data: null, ts: 0, byEmail: null };
+    }
+
+    invalidateSuppliersCache() {
+        this._suppliersCache = { data: null, ts: 0, byEmail: null };
+    }
+
+    async getAllSuppliersCached({ force = false } = {}) {
+        const ahora = Date.now();
+        if (!force && this._suppliersCache.data && (ahora - this._suppliersCache.ts) < this.suppliersCacheTtlMs) {
+            return this._suppliersCache.data;
+        }
+
+        const todos = [];
+        let skipToken = null;
+        do {
+            const resultado = await this.getAllSuppliersParallel(200, skipToken);
+            todos.push(...(resultado.data || []));
+            skipToken = resultado.nextSkipToken;
+        } while (skipToken);
+
+        const byEmail = new Map();
+        for (const proveedor of todos) {
+            const email = String(proveedor?.CorreoElectronico || '').trim().toLowerCase();
+            if (email && !byEmail.has(email)) {
+                byEmail.set(email, proveedor);
+            }
+        }
+
+        this._suppliersCache = { data: todos, ts: Date.now(), byEmail };
+        return todos;
     }
 
     // Codificar cada segmento de la ruta para evitar problemas con caracteres especiales
@@ -206,7 +239,7 @@ class SharePointService {
         const url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/createUploadSession`;
 
         const response = await axios.post(url, {
-            "@microsoft.graph.conflictBehavior": "replace"
+            "@microsoft.graph.conflictBehavior": "fail"
         }, {
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -275,29 +308,24 @@ class SharePointService {
                     console.error(`Error al subir ${safeFileName}:`, uploadErr.message);
                     console.error(`Status: ${uploadErr.response?.status}`);
                     console.error(`StatusText: ${uploadErr.response?.statusText}`);
-                    console.error(`Data:`, JSON.stringify(uploadErr.response?.data, null, 2));
-                    console.error(`Headers:`, JSON.stringify(uploadErr.response?.headers, null, 2));
-                    console.error(`URL solicitada: ${fileUrl}`);
-                    console.error(`Tamaño del buffer: ${file.buffer.length} bytes`);
-                    // Opcional para mirar el nombre original del documento
-                    console.error(`Nombre original: ${file.originalname}`);
                 }
             }
         }
+        this.invalidateSuppliersCache();
         return { success: true, folderPath };
     }
 
     // Obtener todos los proveedores (recorre todas las carpetas y lee los JSON)
     async getAllSuppliers(limit = 0, skipToken = null) {
         try {
-            console.log('skipToken recibido:', skipToken)
+            // VULN-007: antes se registraba skipToken; ya no.
             const supplierBase = `${this.basePath}/${this.suppliersFolder}`;
             const siteId = await this.getSiteId();
             const driveId = await this.getDriveId();
             const token = await authService.getAccessToken();
             const encodedPath = this.encodedPath(supplierBase);
             
-            let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$top=${limit}`;
+            let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$select=name,id,folder&$top=${limit}`;
             if (skipToken) {
                 url += `&$skiptoken=${skipToken}`;
             }
@@ -319,7 +347,7 @@ class SharePointService {
                     // Obtener subcarpetas de años para este proveedor
                     const proveedorFolderPath = `${supplierBase}/${item.name}`;
                     const encodedProveedor = this.encodedPath(proveedorFolderPath);
-                    const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedProveedor}:/children`;
+                    const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedProveedor}:/children?$select=name,id,folder`;
                     const yearsRes = await axios.get(yearsUrl, {
                         headers: {
                             Authorization: `Bearer ${token}`
@@ -386,7 +414,7 @@ class SharePointService {
 
         const supplierBase = `${this.basePath}/${this.suppliersFolder}`;
         const encodedPath = this.encodedPath(supplierBase);
-        let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$top=${limit}`;
+        let url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encodedPath}:/children?$select=name,id,folder&$top=${limit}`;
         if (skipToken) url += `&$skiptoken=${skipToken}`;
 
         const response = await axios.get(url, {
@@ -401,7 +429,7 @@ class SharePointService {
             try {
                 const proveedorFolderPath = `${supplierBase}/${folder.name}`;
                 const encoded = this.encodedPath(proveedorFolderPath);
-                const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/children`;
+                const yearsUrl = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/children?$select=name,id,folder`;
 
                 const yearsRes = await axios.get(yearsUrl, {
                     headers: {
@@ -455,18 +483,9 @@ class SharePointService {
 
     // Función para busqueda de proveedores
     async searchSuppliers(filtros = {}) {
-        const todos = [];
-        let skipToken = null;
-        const limit = 200;  // número de proveedores por página (más grande para menos peticiones)
+        const todos = await this.getAllSuppliersCached();
 
-        // Recorre todas las páginas hasta que no haya más
-        do {
-            const resultado = await this.getAllSuppliersParallel(limit, skipToken);
-            todos.push(...resultado.data);
-            skipToken = resultado.nextSkipToken;
-        } while (skipToken);
-
-        // Aplicar los filtros sobre el array completo
+        // Aplicar los filtros sobre el array completo (en memoria, sobre caché)
         let filtrados = todos;
 
         if (filtros.estadoProveedor) {
@@ -504,20 +523,54 @@ class SharePointService {
         return filtrados;
     }
 
-    async getProveedoresParaActualizacionAnual() {
+    async getProveedoresParaActualizacionAnual(opciones = {}) {
+        const {
+            anioCampana = new Date().getFullYear(),
+            fechaReferencia = new Date(),
+            incluirMotivos = false
+        } = opciones;
+
         // Obtener todos los proveedores
         const todos = await this.searchSuppliers({});  // sin filtros, trae todos
-        const anioActual = new Date().getFullYear().toString();
+        const anioCampanaStr = String(anioCampana);
+        const anioReferencia = fechaReferencia instanceof Date ? fechaReferencia.getFullYear() : new Date(fechaReferencia).getFullYear();
 
-        // Filtra solo los que deben recibir la actualización anual
-        return todos.filter(p => {
-            // Solo proveedores con estado válido (Registrado o Actualizado)
-            const estado = (p.estadoProveedor || '').toLowerCase();
-            if (estado !== 'registrado' && estado !== 'actualizado') return false;
-            // Si ya tienen una solicitud pendiente para este año, no se incluyen
-            if (p.anioActualizacionPendiente === anioActual) return false;
-            return true;
-        });
+        const elegibles = [];
+        const excluidos = [];
+
+        for (const p of todos) {
+            const razonSocial = p?.RazonSocial || 'Sin razón social';
+            const estado = String(p?.estadoProveedor || '').trim().toLowerCase();
+            const aprobado = estado === 'registrado' || estado === 'actualizado';
+
+            if (!aprobado) {
+                if (incluirMotivos) excluidos.push({ razonSocial, motivo: 'No está aprobado (solo Registrado/Actualizado)' });
+                continue;
+            }
+
+            if (String(p?.anio_ultima_notificacion_actualizacion || '') === anioCampanaStr) {
+                if (incluirMotivos) excluidos.push({ razonSocial, motivo: `Ya recibió notificación de actualización en ${anioCampanaStr}` });
+                continue;
+            }
+
+            // Excepción: si se aprobó por primera vez en el mismo año calendario actual/campaña, no enviar ese año.
+            const fechaAprobacionRaw = p?.fechaAprobacion;
+            if (fechaAprobacionRaw) {
+                const fechaAprobacion = new Date(fechaAprobacionRaw);
+                if (!Number.isNaN(fechaAprobacion.getTime()) && fechaAprobacion.getFullYear() === anioReferencia) {
+                    if (incluirMotivos) excluidos.push({ razonSocial, motivo: `Aprobado por primera vez en ${anioReferencia}; aplica desde la próxima campaña de abril` });
+                    continue;
+                }
+            }
+
+            if (incluirMotivos) {
+                elegibles.push({ ...p, __motivoElegible: 'Aprobado, sin notificación en el año de campaña y no aprobado en el mismo año calendario' });
+            } else {
+                elegibles.push(p);
+            }
+        }
+
+        return incluirMotivos ? { elegibles, excluidos, totalEvaluados: todos.length } : elegibles;
     }
     
     // Obtener un proveedor por su Razón Social (buscando la carpeta que coincida)
@@ -566,15 +619,20 @@ class SharePointService {
         const token = await authService.getAccessToken();
         const encoded = await this.encodedPath(filePath)
         const url = `${this.graphApiUrl}/sites/${siteId}/drives/${driveId}/root:/${encoded}:/content`;
-        console.log('🔍 URL de descarga:', url);
 
         const response = await axios.get(url, {
             headers: {
                 Authorization: `Bearer ${token}`
             },
-            responseType: 'arraybuffer'
+            responseType: 'arraybuffer',
+            maxContentLength: MAX_FILE_SIZE_BYTES,
+            maxBodyLength: MAX_FILE_SIZE_BYTES
         });
-        return response.data;
+        const buffer = Buffer.from(response.data);
+        if (buffer.length > MAX_FILE_SIZE_BYTES) {
+            throw new Error('El archivo descargado supera el tamaño máximo permitido');
+        }
+        return buffer;
     }
 
     // Obtener el ID de la carpeta 'API Documentos Proveedores Prueba'
@@ -608,28 +666,54 @@ class SharePointService {
 
     // Verificar que la carpeta del proveedor ya exista
     async getSupplierByToken(token) {
-        console.log(`Buscando token: ${token}`)
+        // VULN-007: no se registra el token. Solo se cuenta cuántos proveedores hay.
         const resultado = await this.getAllSuppliersParallel();
 
         // Acceder a resultado.data
         const all = Array.isArray(resultado) ? resultado : (resultado.data || [])
         console.log('Proveedores encontrados:', all.length);
 
-        const found = all.find(s => {
-            console.log(`Comparando con: ${s.tokenRegistro}`)
-            return s.tokenRegistro === token
-        });
+        const found = all.find(s => s.tokenRegistro === token);
         if (!found) {
             console.log('Token no encontrado entre todos los proveedores');
-        } else {
-            console.log('Token encontrado');
+            return null;
         }
+
+        // VULN-006: los tokens de invitación expiran en 15 días y NO se
+        // invalidan al primer uso (el flujo usa el mismo enlace en varios
+        // pasos: verificar, solicitar URLs y completar, y de momento no se
+        // invalida al primer uso).
+        // Transición para invitaciones ya emitidas sin tokenRegistroExpiracion:
+        // se usa fechaRegistroInicial + 15 días. Si tampoco hay fecha inicial,
+        // la invitación se acepta una sola vez en esta transición (log de
+        // advertencia) para no tumbar invitaciones pendientes reales.
+        const ahora = new Date();
+        if (found.tokenRegistroExpiracion) {
+            const expira = new Date(found.tokenRegistroExpiracion);
+            if (!Number.isNaN(expira.getTime()) && expira < ahora) {
+                console.log('Token expirado');
+                return null;
+            }
+        } else if (found.fechaRegistroInicial) {
+            const inicial = new Date(found.fechaRegistroInicial);
+            if (!Number.isNaN(inicial.getTime())) {
+                const limite = new Date(inicial.getTime() + 15 * 24 * 60 * 60 * 1000);
+                if (limite < ahora) {
+                    console.log('Token expirado (transición: fechaRegistroInicial + 15 días)');
+                    return null;
+                }
+            }
+        } else {
+            console.warn('Invitación sin expiración ni fecha inicial: aceptada en transición VULN-006');
+        }
+
+        console.log('Token encontrado');
         return found;
     }
 
     // Servicio para encontrar el token que va en el link magico al solicitar actualización al proveedor
     async getSupplierByUpdateToken(token) {
-        console.log(`buscando token de actualización: ${token}`);
+        // VULN-007: no se registra el token de actualización.
         const resultado = await this.getAllSuppliersParallel();
         
         const todosProveedores = Array.isArray(resultado) ? resultado : (resultado.data || []);
@@ -651,21 +735,54 @@ class SharePointService {
         return null;
     }
 
-    async getSupplierByEmail(email) {
-        const normalizedEmail = email.toLowerCase();
-        console.log(`Buscando email: ${normalizedEmail}`)
-        const resultado = await this.getAllSuppliers();
+    async validarTokenActualizacion(token) {
+        const resultado = await this.getAllSuppliersParallel();
+        const todosProveedores = Array.isArray(resultado) ? resultado : (resultado.data || []);
 
-        const all = Array.isArray(resultado) ? resultado : (resultado.data || []);
-        console.log('Proveedores encontrados:', all.length);
+        const found = todosProveedores.find(s => s.tokenActualizacion === token);
 
-        const found = all.find(e =>  e.CorreoElectronico?.toLowerCase() === normalizedEmail );
         if (!found) {
-            console.log('Email no encontrado entre todos los proveedores');
-        } else {
-            console.log('Email encontrado');
+            return {
+                valido: false,
+                motivo: 'invalido_o_usado',
+                mensaje: 'El enlace de actualización es inválido, ya fue utilizado o ha expirado. Los enlaces de actualización son válidos por 15 días.'
+            };
         }
-        return found;
+
+        if (found.tokenActualizacionExpiracion && new Date(found.tokenActualizacionExpiracion) < new Date()) {
+            return {
+                valido: false,
+                proveedor: found,
+                motivo: 'expirado',
+                mensaje: 'El enlace de actualización ha expirado. Los enlaces de actualización son válidos por 15 días calendario desde su envío.'
+            };
+        }
+
+        return {
+            valido: true,
+            proveedor: found,
+            motivo: 'valido',
+            mensaje: 'Token válido'
+        };
+    }
+
+    async getSupplierByEmail(email) {
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!normalizedEmail) return null;
+
+        const ahora = Date.now();
+        const cacheVigente = this._suppliersCache.data && (ahora - this._suppliersCache.ts) < this.suppliersCacheTtlMs;
+        if (cacheVigente && this._suppliersCache.byEmail instanceof Map) {
+            return this._suppliersCache.byEmail.get(normalizedEmail) || null;
+        }
+
+        const all = await this.getAllSuppliersCached();
+        const byEmail = this._suppliersCache.byEmail;
+        if (byEmail instanceof Map) {
+            return byEmail.get(normalizedEmail) || null;
+        }
+
+        return all.find(e => String(e?.CorreoElectronico || '').trim().toLowerCase() === normalizedEmail) || null;
     }
 
     async updateSupplier(razonSocial, updateData, files = null, anio = null) {
@@ -682,7 +799,9 @@ class SharePointService {
             }
     
             const merged = { ...existing, ...updateData, updateAt: new Date().toISOString() };
-            return await this.saveSupplierData(merged, files, anioFinal);
+            const resultado = await this.saveSupplierData(merged, files, anioFinal);
+            this.invalidateSuppliersCache();
+            return resultado;
         } catch (error) {
             console.error('Error no se pudo actualizar el proveedor:', error.message);
             throw error;
@@ -726,6 +845,7 @@ class SharePointService {
                     Authorization: `Bearer ${token}`
                 }
             });
+            this.invalidateSuppliersCache();
             console.log(`Carpeta del año ${anio} eliminada para: ${razonSocial}`);
         } catch (error) {
             console.error('Error al eliminar la carpeta del año:', error.message);
@@ -747,6 +867,7 @@ class SharePointService {
             await axios.delete(url, {
                 headers: { Authorization: `Bearer ${token}` }
             });
+            this.invalidateSuppliersCache();
             console.log(`Carpeta base del proveedor eliminada: ${baseFolder}`);
         } catch (error) {
             console.error('Error al eliminar la carpeta base del proveedor:', error.message);
@@ -815,6 +936,6 @@ class SharePointService {
             }
         });
     }
-}
+} 
 
 export default new SharePointService();

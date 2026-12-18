@@ -1,40 +1,26 @@
 import multer from "multer";
+import { ALLOWED_MIMES, MAX_FILE_SIZE_BYTES, MAX_FILES } from "./uploadLimits.js";
+import { esNombrePdfValido } from "../utils/validacionArchivo.js";
 
 // Usar almacenamiento en memoria (no escribe en disco)
 const storage = multer.memoryStorage();
 
-// Filtro de archivo permitido
+// Filtro barato antes de tener el buffer: nombre y mimetype declarado.
+// La validación real del contenido se hace después en el controlador.
 const fileFilter = (req, file, cb) => {
-    console.log('Archivo recibido en multer:', {
-        mimetype: file.mimetype,
-        originalname: file.originalname,
-        fieldname: file.fieldname
-    });
-    
-    const validMimes = ['application/pdf', 'application/x-pdf', 'application/octet-stream'];
-    
-    const ext = file.originalname.split('.').pop().toLowerCase();
-    const isExtValid = (ext === 'pdf' /* || ext === 'xlsx' || ext === 'xls' */);
-    const isMimeValid = (
-        file.mimetype === 'application/pdf' /* ||
-        file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || // .xlsx
-        file.mimetype === 'application/vnd.ms-excel' // .xls */
-    );
-    
-    if(isExtValid && isMimeValid) {
-        console.log('✅ Archivo aceptado por multer');
+    if (esNombrePdfValido(file.originalname) && ALLOWED_MIMES.includes(String(file.mimetype || '').toLowerCase().trim())) {
         cb(null, true);
     } else {
-        console.log('❌ Archivo rechazado por multer');
-        cb(new Error('Solo se permiten archivos en PDF'), false);
+        cb(new Error('Solo se permiten archivos PDF'));
     }
 };
 
-// Crear instancia de multer
+// Crear instancia de multer con límites desde config única
 export const upload = multer({
-    storage: storage,
-    fileFilter: fileFilter,
+    storage,
+    fileFilter,
     limits: {
-        fileSize: 5 * 1024 * 1024 // máximo 5MB por archivo
+        fileSize: MAX_FILE_SIZE_BYTES,
+        files: MAX_FILES
     }
 });
