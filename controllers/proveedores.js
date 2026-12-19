@@ -669,6 +669,26 @@ function prepararDatosProveedor(datos = {}, opciones = { permitirCuentasManuales
     };
 }
 
+function esDocumentoEvaluacionRiesgos(doc = {}) {
+    const tipo = String(doc?.tipo || '').trim().toUpperCase();
+    const nombre = String(doc?.nombre || '').trim().toLowerCase();
+    return tipo === 'EVALUACIÓN DE RIESGOS'
+        || tipo === 'EVALUACION DE RIESGOS'
+        || nombre.startsWith('evaluacion-riesgos-')
+}
+
+function filtrarProveedorParaRol(proveedor, rol) {
+    if (!proveedor || normalizarRol(rol) !== ROLES.CONSULTA) return proveedor;
+    const copia = {...proveedor};
+    if (Array.isArray(copia.Documentos)) {
+        copia.Documentos = copia.Documentos.filter((d) => !esDocumentoEvaluacionRiesgos(d));
+    }
+    if (copia.evaluacionRiesgos && typeof copia.evaluacionRiesgos === 'object') {
+        copia.evaluacionRiesgos = null;
+    }
+    return copia;
+}
+
 const httpProveedor = {
     /* Funciones para la actualización masiva de proveedores con node-cron */
     obtenerConfiguracionCron: async (req, res) => {
@@ -730,10 +750,12 @@ const httpProveedor = {
             const resultado = await sharePointService.getAllSuppliers(limit, skipToken);
             console.log('📋 Buscando proveedores en SharePoint...');
 
+            const data = (resultado.data || []).map((p) => filtrarProveedorParaRol(p, req.usuario?.rol));
+
             res.status(200).json({
                 success: true,
-                data: resultado.data,
-                count: resultado.data.length,
+                data,
+                count: data.length,
                 hasMore: resultado.hasMore,
                 nextSkipToken: resultado.nextSkipToken,  // Solo el token
                 mensaje: 'Búsqueda en SharePoint en desarrollo'
@@ -769,7 +791,7 @@ const httpProveedor = {
                     tokenActualizacionExpiracion,
                     ...publico
                 } = proveedor;
-                return publico;
+                return filtrarProveedorParaRol(publico, req.usuario?.rol);
             };
 
             const total = resultado.length;
@@ -956,7 +978,7 @@ const httpProveedor = {
 
             return res.status(200).json({
                 success: true,
-                data: proveedor,
+                data: filtrarProveedorParaRol(proveedor, req.usuario?.rol),
                 mensaje: 'Búsqueda en SharePoint en desarrollo'
             });
 
@@ -1113,13 +1135,21 @@ const httpProveedor = {
 
             const proveedor = await sharePointService.getSupplierByRazonSocial(razonSocial);
             const documentos = proveedor?.Documentos || [];
-            const pertenece = documentos.some((doc) =>
+            const docSolicitado = documentos.find((doc) =>
                 doc?.nombre === nombreBase || doc?.nombre === nombreDecodificado
             );
-            if (!proveedor || !pertenece) {
+            if (!proveedor || !docSolicitado) {
                 return res.status(404).json({
                     success: false,
                     msg: "Documento no encontrado"
+                });
+            }
+
+            // El documento de Evaluación de Riesgos no es accesible para el rol consulta
+            if (normalizarRol(req.usuario?.rol) === ROLES.CONSULTA && esDocumentoEvaluacionRiesgos(docSolicitado)) {
+                return res.status(403).json({
+                    success: false,
+                    msg: 'No tienes permisos para acceder a este documento'
                 });
             }
 
