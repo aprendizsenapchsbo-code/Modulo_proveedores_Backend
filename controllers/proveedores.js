@@ -2224,7 +2224,7 @@ const httpProveedor = {
                 });
             }
 
-            const comentarioTexto = String(comentario ?? '').trim();
+            const comentarioTexto = String(comentario ?? '').trim().slice(0, 1000);
             const archivoEvaluacion = req.file;
 
             if (!archivoEvaluacion) {
@@ -2341,18 +2341,12 @@ const httpProveedor = {
                 });
             }
 
-            const comentarioTexto = String(comentario ?? '').trim();
-            if (!comentarioTexto) {
-                return res.status(400).json({
-                    success: false,
-                    msg: 'Debe ingresar un comentario con el motivo del rechazo'
-                });
-            }
+            const comentarioTexto = String(comentario ?? '').trim().slice(0, 1000);
 
             // Actualizar el estado del proveedor a "Inactivo"
             await sharePointService.updateSupplier(razonSocial, {
                 estadoProveedor: "Inactivo",
-                comentarioAprobacion: comentarioTexto,
+                comentarioAprobacion: comentarioTexto || null,
                 fechaAprobacion: new Date(),
                 aprobadoPor: req.usuario?.nombre || req.usuario?.email || null
             });
