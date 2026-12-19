@@ -51,6 +51,11 @@ function obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais) {
     // Normalizar: convertir a minusculas y eliminar espacios
     const paisNormalizado = Pais?.trim().toLowerCase() || '';
     const esColombia = paisNormalizado === 'colombia';
+    
+    const docsAutorizacionesFirmadas = [
+        'AUTORIZACION TRATAMIENTO DE DATOS PERSONALES FIRMADA',
+        'DECLARACION CONFLICTO DE INTERESES FIRMADA'
+    ];
 
     /* PROVEEDOR DEL EXTERIOR */
     if (!esColombia) {
@@ -65,13 +70,15 @@ function obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais) {
                 ...documentosBase,
                 'CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL O EQUIVALENTE AL PAIS',
                 'COPIA DEL PASAPORTE DEL REPRESENTANTE LEGAL',
-                'ESTADOS FINANCIEROS'
+                'ESTADOS FINANCIEROS',
+                ...docsAutorizacionesFirmadas
             ];
         } else if (TipoContribuyente === 'Persona Natural') {
             return [
                 ...documentosBase,
                 'COPIA DEL PASAPORTE O DOCUMENTO DE IDENTIDAD',
-                'DECLARACIÓN JURADA DE INGRESOS (si aplica)'
+                'DECLARACIÓN JURADA DE INGRESOS (si aplica)',
+                ...docsAutorizacionesFirmadas
             ];
         }
     }
@@ -84,13 +91,15 @@ function obtenerTiposDocumentosRequeridos(TipoContribuyente, Pais) {
                 'COPIA DE DOCUMENTO DE IDENTIFICACION DEL REPRESENTANTE LEGAL',
                 'CERTIFICACION BANCARIA',
                 '2 CERTIFICADOS COMERCIALES',
-                'ESTADOS FINANCIEROS COMPARATIVOS DE LOS (2) ULTIMOS AÑOS'
+                'ESTADOS FINANCIEROS COMPARATIVOS DE LOS (2) ULTIMOS AÑOS',
+                ...docsAutorizacionesFirmadas
             ];
         } else if (TipoContribuyente === 'Persona Natural') {
             return [
                 'COPIA DE RUT COMPLETO',
                 'COPIA DE DOCUMENTO DE IDENTIFICACION DEL REPRESENTANTE LEGAL',
-                'CERTIFICACIÓN BANCARIA'
+                'CERTIFICACIÓN BANCARIA',
+                ...docsAutorizacionesFirmadas
             ];
         }
     }
@@ -231,7 +240,13 @@ function normalizarAccionistasSocios(datos = {}, esPJ = false) {
     if (!esPJ) {
         return { TieneAccionistas5: null, AccionistasSocios: [] };
     }
-    const tiene = normalizarSiNo(datos.TieneAccionistas5);
+    // Campo deshabilitado por ahora en formulario (cliente indicó que no es necesario diligenciarlo).
+    // Se deja comentada la función normalizarSiNo; aquí se normaliza inline para no romper el flujo.
+    // const tiene = normalizarSiNo(datos.TieneAccionistas5);
+    const vTiene = limpiarTexto(datos.TieneAccionistas5).toLowerCase();
+    const tiene = (vTiene === 'sí' || vTiene === 'si' || vTiene === 'true' || vTiene === '1') ? 'Sí'
+        : (vTiene === 'no' || vTiene === 'false' || vTiene === '0') ? 'No'
+        : null;
     if (tiene !== 'Sí') {
         return { TieneAccionistas5: tiene, AccionistasSocios: [] };
     }

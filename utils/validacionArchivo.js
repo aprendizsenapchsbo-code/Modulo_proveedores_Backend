@@ -54,7 +54,8 @@ const PATRONES_ACTIVOS = [
     /\/Launch\b/,
     /\/EmbeddedFile\b/,
     /\/RichMedia\b/,
-    /\/OpenAction\b/,
+    // /OpenAction se omite: jsPDF y visores (Firefox) lo usan para vista (p. ej. /FitH).
+    // Los casos peligrosos (JS/Launch) ya quedan bloqueados por los patrones de arriba.
     /\/AA(?![A-Za-z0-9])/
 ];
 
