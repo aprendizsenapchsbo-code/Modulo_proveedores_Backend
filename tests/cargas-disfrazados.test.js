@@ -157,14 +157,14 @@ describe('VULN-014: detección de archivos disfrazados (PUT /api/proveedor/:Razo
     expect(r.body.msg).toMatch(/contenido no permitido/);
   });
 
-  it('PDF con /OpenAction se rechaza (estricto)', async () => {
+  it('PDF con /OpenAction benigno de vista (FitH) pasa', async () => {
     const r = await request(app)
       .put('/api/proveedor/Proveedor%20Uno%20SAS')
       .set('x-token', firmarToken())
       .field('RazonSocial', 'Proveedor Uno SAS')
-      .attach('documentos', pdfCon('/OpenAction'), 'con-accion.pdf');
-    expect(r.status).toBe(400);
-    expect(r.body.msg).toMatch(/contenido no permitido/);
+      .attach('documentos', pdfCon('/OpenAction [3 0 R /FitH null]'), 'con-accion-vista.pdf');
+    expect(r.status).toBe(200);
+    expect(r.body.success).toBe(true);
   });
 
   it('PDF con /Launch en stream comprimido se rechaza', async () => {

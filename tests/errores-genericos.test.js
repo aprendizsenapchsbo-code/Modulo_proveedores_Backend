@@ -158,7 +158,9 @@ const CUERPO_VALIDO = {
     { tipo: 'CERTIFICACION BANCARIA', nombre: 'bancaria.pdf', nombreOriginal: 'bancaria.pdf' },
     { tipo: '2 CERTIFICADOS COMERCIALES', nombre: 'cert1.pdf', nombreOriginal: 'cert1.pdf' },
     { tipo: '2 CERTIFICADOS COMERCIALES', nombre: 'cert2.pdf', nombreOriginal: 'cert2.pdf' },
-    { tipo: 'ESTADOS FINANCIEROS COMPARATIVOS DE LOS (2) ULTIMOS AÑOS', nombre: 'eeff.pdf', nombreOriginal: 'eeff.pdf' }
+    { tipo: 'ESTADOS FINANCIEROS COMPARATIVOS DE LOS (2) ULTIMOS AÑOS', nombre: 'eeff.pdf', nombreOriginal: 'eeff.pdf' },
+    { tipo: 'AUTORIZACION TRATAMIENTO DE DATOS PERSONALES FIRMADA', nombre: 'autorizacion-datos.pdf', nombreOriginal: 'autorizacion-datos.pdf' },
+    { tipo: 'DECLARACION CONFLICTO DE INTERESES FIRMADA', nombre: 'conflicto-intereses.pdf', nombreOriginal: 'conflicto-intereses.pdf' }
   ]
 };
 
