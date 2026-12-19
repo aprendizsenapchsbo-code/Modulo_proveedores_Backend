@@ -107,7 +107,7 @@ export function requiereRoles(...rolesPermitidos) {
 // Compatibilidad: administradores (y admin legado ya normalizado)
 export const esAdmin = requiereRoles(ROLES.ADMINISTRADORES);
 
-export const puedeAprobarRegistros = requiereRoles(ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO);
+export const puedeAprobarRegistros = requiereRoles(ROLES.OFICIAL_CUMPLIMIENTO);
 
 export const puedeConsultarProveedores = requiereRoles(
     ROLES.ADMINISTRADORES,
