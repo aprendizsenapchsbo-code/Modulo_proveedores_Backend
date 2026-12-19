@@ -322,6 +322,18 @@ export const enviarCorreoRechazar = async (proveedor) => {
         comentarioAprobacion
     } = proveedor
 
+    const comentarioTexto = String(comentarioAprobacion ?? '').trim();
+    const bloqueMotivo = comentarioTexto
+        ? `
+                <div style="background-color: #f8d7da; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #d9534f;">
+                    <strong style="color: #721c24;">Motivo del rechazo:</strong>
+                    <p style="color: #721c24; margin: 10px 0;">
+                    ${escapeHtml(comentarioTexto)}
+                    </p>
+                </div>
+        `
+        : '';
+    
     const html = `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h2 style="color: #d9534f;">⚠️ Pre-registro No Aprobado</h2>
@@ -329,14 +341,7 @@ export const enviarCorreoRechazar = async (proveedor) => {
                 <p>Estimado(a) <strong>${escapeHtml(NombreRepresentante || 'Proveedor')}</strong>,</p>
         
                 <p>Le informamos que, tras la revisión de la información suministrada, su <strong>pre-registro como proveedor de PCH San Bartolomé S.A.S E.S.P.</strong> no ha sido aprobado en esta ocasión.</p>
-        
-                <div style="background-color: #f8d7da; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #d9534f;">
-                    <strong style="color: #721c24;">Motivo del rechazo:</strong>
-                    <p style="color: #721c24; margin: 10px 0;">
-                    ${escapeHtml(comentarioAprobacion || 'No se especificó un motivo. Por favor contacte con el departamento de proveedores.')}
-                    </p>
-                </div>
-        
+        ${bloqueMotivo}
                 <strong>Datos de su pre-registro:</strong>
                 <ul style="margin: 10px 0;">
                     <li><strong>Razón Social:</strong> ${escapeHtml(RazonSocial || 'N/A')}</li>
