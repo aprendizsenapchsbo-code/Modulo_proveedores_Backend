@@ -363,6 +363,85 @@ export const enviarCorreoRechazar = async (proveedor) => {
     await sendEmail(CorreoElectronico, 'Resultado de pre-registro como proveedor', html);
 };
 
+export const enviarCorreoSolicitudCambios = async (proveedor, tokenActualizacion) => {
+    if (!proveedor || !proveedor.CorreoElectronico) {
+        throw new Error("Proveedor inválido");
+    }
+    if (!tokenActualizacion) {
+        throw new Error("Token de actualización es requerido");
+    }
+
+    const {
+        RazonSocial,
+        NIT,
+        NombreRepresentante,
+        CorreoElectronico,
+        comentarioAprobacion,
+        tokenActualizacionExpiracion
+    } = proveedor;
+
+    const urlFormulario = getUrlFrontend(`formulario-proveedor/${tokenActualizacion}`);
+    const urlSegura = escapeHtml(urlFormulario);
+
+    const fechaExpiracion = tokenActualizacionExpiracion
+        ? new Date(tokenActualizacionExpiracion)
+        : null;
+    const fechaExpiracionTexto = (fechaExpiracion && !Number.isNaN(fechaExpiracion.getTime()))
+        ? escapeHtml(fechaExpiracion.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+        : '15 días calendario desde el envío';
+    
+    const comentarioTexto = String(comentarioAprobacion ?? '').trim();
+    const bloqueMotivo = comentarioTexto
+        ? `
+                <div style="background-color: #fff7ed; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+                    <strong style="color: #9a3412;">Comentario / motivo de la solicitud de cambios:</strong>
+                    <p style="color: #9a3412; margin: 10px 0; white-space: pre-wrap;">
+                    ${escapeHtml(comentarioTexto)}
+                    </p>
+                </div>
+        `
+        : '';
+    
+    const html = `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #b45309;">⚠️ Se requieren cambios en su pre-registro</h2>
+
+                <p>Estimado(a) <strong>${escapeHtml(NombreRepresentante || 'Proveedor')}</strong>,</p>
+
+                <p>Le informamos que, tras la revisión de la información suministrada, su <strong>pre-registro como proveedor de PCH San Bartolomé S.A.S E.S.P.</strong> no ha sido aprobado en esta ocasión y se requieren ajustes antes de continuar.</p>
+        ${bloqueMotivo}
+                <strong>Datos de su pre-registro:</strong>
+                <ul style="margin: 10px 0;">
+                    <li><strong>Razón Social:</strong> ${escapeHtml(RazonSocial || 'N/A')}</li>
+                    <li><strong>NIT:</strong> ${escapeHtml(NIT || 'N/A')}</li>
+                    <li><strong>Estado:</strong> <span style="background-color: #f59e0b; color: white; padding: 2px 8px; border-radius: 3px;">Requiere cambios</span></li>
+                </ul>
+
+                <p style="background-color: #fff7ed; padding: 15px; border-radius: 5px; border: 1px solid #fdba74;">
+                    Para cargar las correcciones, ingrese al siguiente enlace:<br><br>
+                    <a href="${urlSegura}"
+                    style="background-color: #f59e0b; color: #7c2d12; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
+                    Cargar correcciones
+                    </a>
+                </p>
+
+                <p><small style="color: #666;">${urlSegura}</small></p>
+                <p style="color: #9a3412; font-size: 13px;"><strong>Vigencia del enlace:</strong> hasta ${fechaExpiracionTexto}.</p>
+
+                <p style="margin-top: 20px;">
+                    Por favor realice los ajustes indicados y envíe la información actualizada por este enlace.
+                </p>
+
+                <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
+                <p style="color: #666; font-size: 12px;">
+                    Cordialmente,<br>
+                    <strong>PCH San Bartolomé S.A.S E.S.P.</strong><br>
+                </p>
+                </div>
+            `;
+    await sendEmail(CorreoElectronico, 'Solicitud de cambios en pre-registro de proveedor', html);
+};
+
 export const enviarCorreoActualizacion = async (CorreoElectronico, tokenActualizacion) => {
     if (!CorreoElectronico) {
         throw new Error("Email del proveedor requerido");

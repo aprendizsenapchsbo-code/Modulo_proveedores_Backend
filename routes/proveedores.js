@@ -20,6 +20,7 @@ routes.post("/registro", validarJWT, esAdmin, httpProveedor.registroProveedor)
 routes.post("/registro/completar-registro-carga-directa/:token", limiteToken, upload.array('documentos', 10), httpProveedor.completarRegistro)
 routes.post("/solicitar-urls-carga/:token", limiteToken, httpProveedor.solicitarUrlsCarga)
 routes.post("/aprobar/pre-registro/:razonSocial", validarJWT, puedeAprobarRegistros, upload.single('evaluacion_riesgos'), httpProveedor.aprobarPreRegistro)
+routes.post("/solicitar-cambios/pre-registro/:razonSocial", validarJWT, puedeAprobarRegistros, httpProveedor.solicitarCambiosPreRegistro)
 routes.post("/rechazar/pre-registro/:razonSocial", validarJWT, puedeAprobarRegistros, httpProveedor.rechazarPreRegistro)
 routes.post("/reenviar-correos", validarJWT, esAdmin, httpProveedor.reenviarCorreos)
 

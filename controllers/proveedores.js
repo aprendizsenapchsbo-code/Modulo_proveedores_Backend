@@ -1,5 +1,5 @@
 import sharePointService from '../services/sharePointServices.js';
-import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEmpresa, enviarCorreoAprobacion, enviarCorreoAprobacionActualizacion, enviarCorreoRechazar } from "../services/emailService.js";
+import { enviarCorreoRegistro, enviarCorreoActualizacion, enviarCorreoRevisionEmpresa, enviarCorreoAprobacion, enviarCorreoAprobacionActualizacion, enviarCorreoRechazar, enviarCorreoSolicitudCambios } from "../services/emailService.js";
 import { buffer } from 'stream/consumers';
 import { obtenerExpresion, cambiarExpresion, ejecutarActualizacionAnualCampana } from '../tareas/actualizacionMasiva.js';
 import { ejecutarAlertasDebidaDiligencia } from '../tareas/alertaDebidaDiligencia.js';
@@ -18,6 +18,7 @@ import { normalizarRol, ROLES } from '../middlewares/validar-jwt.js';
 import { generarReporteProveedoresXlsx, obtenerNombreReporteProveedores } from '../utils/reporteVariablesAuditoria.js'
 import { sanitizarObjetoProveedor } from '../utils/sanitizarCampos.js';
 import { normalizarResponsabilidadesTributariasRUT } from '../utils/responsabilidadesRUT.js';
+import { BlockList } from 'node:net';
 
 let cacheResumen = { data: null, timestamp: 0 };
 const CACHE_TTL = 60 * 1000;  // 60 segundos
@@ -1609,18 +1610,27 @@ const httpProveedor = {
             // VULN-014: validar en SharePoint cada archivo del manifiesto antes
             // de marcar el registro como válido (carga directa no ve bytes).
             const razonParaDescarga = RazonSocial || preRegistro.RazonSocial;
-            for (const a of archivosSubidos) {
+            const resultadosValidacion = await Promise.all(archivosSubidos.map(async(a) => {
                 const descarga = await sharePointService.downloadFile(razonParaDescarga, a.nombre);
                 if (!descarga) {
-                    return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                    return { status: 400, msg: 'El archivo no es un PDF válido' };
                 }
-                const bufferDescargado = Buffer.isBuffer(descarga) ? descarga : Buffer.from(descarga);
+                const bufferDescargado = Buffer.isBuffer(descarga) ? descarga: Buffer.from(descarga);
                 if (!esBufferPdfReal(bufferDescargado)) {
-                    return res.status(400).json({ success: false, msg: 'El archivo no es un PDF válido' });
+                    return { status: 400, msg: 'El archivo no es un PDF válido' };
                 }
                 if (contieneContenidoActivo(bufferDescargado)) {
-                    return res.status(400).json({ success: false, msg: 'El archivo contiene contenido no permitido' });
+                    return { status: 400, msg: 'El archivo contiene contenido no permitido' };
                 }
+                return null;
+            }));
+
+            const errorArchivo = resultadosValidacion.find(Boolean);
+            if (errorArchivo) {
+                return res.status(errorArchivo.status).json({
+                    success: false,
+                    msg: errorArchivo.msg
+                });
             }
 
             const uploadTimestamp = Date.now();
@@ -2041,30 +2051,27 @@ const httpProveedor = {
 
             if (archivosSubidos.length > 0) {
                 // VULN-014: validar el contenido real de cada PDF ya subido.
-                for (const a of archivosSubidos) {
-                    const descarga = await sharePointService.downloadFile(
-                        proveedor.RazonSocial,
-                        a.nombre
-                    );
+                const resultadosValidacion = await Promise.all(archivosSubidos.map(async (a) => {
+                    const descarga = await sharePointService.downloadFile(proveedor.RazonSocial, a.nombre);
+
                     if (!descarga) {
-                        return res.status(400).json({
-                            success: false,
-                            msg: 'El archivo no es un PDF válido'
-                        });
+                        return { status: 400, msg: 'El archivo no es un PDF válido' };
                     }
                     const buffer = Buffer.isBuffer(descarga) ? descarga : Buffer.from(descarga);
                     if (!esBufferPdfReal(buffer)) {
-                        return res.status(400).json({
-                            success: false,
-                            msg: 'El archivo no es un PDF válido'
-                        });
+                        return { status: 400, msg: 'El archivo no es un PDF válido' };
                     }
                     if (contieneContenidoActivo(buffer)) {
-                        return res.status(400).json({
-                            success: false,
-                            msg: 'El archivo contiene contenido no permitido'
-                        });
+                        return { status: 400, msg: 'El archivo contiene contenido no permitido' };
                     }
+                    return null;
+                }))
+                const errorArchivo = resultadosValidacion.find(Boolean);
+                if (errorArchivo) {
+                    return res.status(errorArchivo.status).json({
+                        success: false,
+                        msg: errorArchivo.msg
+                    });
                 }
 
                 nuevosDocs.push(...archivosSubidos.map((a) => ({
@@ -2136,7 +2143,7 @@ const httpProveedor = {
                 TipoProveedor,
                 ResponsabilidadesTributariasRUT: responsabilidadesTributariasRUTFinal,
                 Documentos: todosDocs,
-                estadoProveedor: "Pendiente Actualización",
+                estadoProveedor: proveedor.estadoProveedor === 'Pre-registro' ? 'Pre-registro' : 'Pendiente Actualización',
                 tokenActualizacion: null, // Eliminar token (uso único)
                 tokenActualizacionExpiracion: null,
                 fechaActualización: new Date().toISOString()
@@ -2385,11 +2392,11 @@ const httpProveedor = {
             const proveedorActualizado = await sharePointService.getSupplierByRazonSocial(razonSocial);
 
             // Enviar correo de rechazo al proveedor
-            try {
+            /* try {
                 await enviarCorreoRechazar(proveedorActualizado);
             } catch (mailError) {
                 console.warn('Falló el envío del correo de rechazo:', mailError);
-            }
+            } */
 
             invalidarCacheResumen();
             res.status(200).json({
@@ -2400,6 +2407,76 @@ const httpProveedor = {
 
         } catch (error) {
             return responderError(res, error, { msg: "Error al rechazar el pre-registro" });
+        }
+    },
+
+    solicitarCambiosPreRegistro: async (req, res) => {
+        try {
+            const { razonSocial } = req.params;
+            const { comentario } = req.body;
+
+            const rolAprobador = normalizarRol(req.usuario?.rol);
+            if (![ROLES.ADMINISTRADORES, ROLES.OFICIAL_CUMPLIMIENTO].includes(rolAprobador)) {
+                return res.status(403).json({
+                    success: false,
+                    msg: 'No tienes permisos para esta acción'
+                });
+            }
+
+            const proveedor = await sharePointService.getSupplierByRazonSocial(razonSocial);
+            if (!proveedor) {
+                return res.status(404).json({
+                    success: false,
+                    msg: "Proveedor no encontrado"
+                });
+            }
+
+            if (proveedor.estadoProveedor !== "Pre-registro" && proveedor.estadoProveedor !== "Pendiente Actualización") {
+                return res.status(400).json({
+                    success: false,
+                    msg: "Solo se pueden solicitar cambios a proveedores en pre-registro o pendiente actualización"
+                });
+            }
+
+            const comentarioTexto = String(comentario ?? '').trim().slice(0, 1000);
+            if (!comentarioTexto) {
+                return res.status(400).json({
+                    success: false,
+                    msg: "Debe ingresar un comentario para solicitar cambios"
+                });
+            }
+
+            // Reutiliza mecanismo de token de actualización: nuevo token con vencimiento (sobrescribe al anterior).
+            const crypto = await import('node:crypto');
+            const tokenActualizacion = crypto.default.randomBytes(32).toString('hex');
+            const expiracion = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+
+            // Mantiene el estado actual (Pre-registro / Pendiente Actualización).
+            await sharePointService.updateSupplier(razonSocial, {
+                comentarioAprobacion: comentarioTexto,
+                revisorAprobacion: req.usuario.email || req.usuario.nombre || "Sistema",
+                fechaAprobacion: new Date().toISOString(),
+                tokenActualizacion,
+                tokenActualizacionExpiracion: expiracion
+            });
+
+            const proveedorActualizado = await sharePointService.getSupplierByRazonSocial(razonSocial);
+
+            try {
+                await enviarCorreoSolicitudCambios(proveedorActualizado, tokenActualizacion);
+            } catch (mailError) {
+                console.warn("Falló el envío del correo de solicitud de cambios:", mailError);
+            }
+
+            invalidarCacheResumen();
+            res.status(200).json({
+                success: true,
+                data: proveedorActualizado,
+                msg: "Solicitud de cambios enviada al proveedor"
+            });
+
+        } catch (error) {
+            return responderError(res, error, { msg: "Error al solicitar cambios" });
         }
     },
 
